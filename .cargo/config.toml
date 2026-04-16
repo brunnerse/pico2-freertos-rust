@@ -1,0 +1,11 @@
+[build]
+# Specify build target architecture
+target = "thumbv8m.main-none-eabi"
+
+
+[target.thumbv8m.main-none-eabi]
+# Specify flashing: Load binary via picotool
+runner = "picotool load -f -uvx -t elf"
+# 
+rustflags = ["-C", "link-arg=-Tlink.x"]
+
