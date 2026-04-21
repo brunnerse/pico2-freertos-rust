@@ -1,11 +1,18 @@
 [build]
 # Specify build target architecture
-target = "thumbv8m.main-none-eabi"
+target = "thumbv8m.main-none-eabihf"
+#target = "riscv32imac-unknown-none-elf" # RISC-V Core as Target
 
 
-[target.thumbv8m.main-none-eabi]
+[target.thumbv8m.main-none-eabihf]
 # Specify flashing: Load binary via picotool
 runner = "picotool load -f -uvx -t elf"
 # 
 rustflags = ["-C", "link-arg=-Tlink.x"]
 
+
+# Different target: RISC-V Core of the rp2350 
+[target.riscv32imac-unknown-none-elf]
+# Specify flashing: Load binary via picotool
+runner = "picotool load -f --update --verify --execute  -t elf"
+rustflags = ["-C", "link-arg=-Tlink.x"] # TODO rustflags??

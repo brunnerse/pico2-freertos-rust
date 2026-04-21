@@ -1,7 +1,6 @@
 #![no_std]
 #![no_main]
 
-// TODO use rp235x_hal instead of Embassy
 use embassy_executor::Spawner; 
 
 use embassy_rp::{gpio,pwm::{self, SetDutyCycle}, usb,peripherals};
@@ -20,7 +19,6 @@ async fn logger_task(usb: embassy_rp::Peri<'static, embassy_rp::peripherals::USB
 }
 
 
-// TODO Do another asnyc function which does something different
 #[embassy_executor::task]
 async fn print_periodically() {
 
@@ -55,7 +53,6 @@ async fn main(spawner: Spawner) {
 
 }
 
-// TODO test no_panic
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
 

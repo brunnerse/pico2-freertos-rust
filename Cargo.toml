@@ -4,9 +4,13 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-cortex-m = { version = "0.7.6" }
-cortex-m-rt = "0.7.5" 
 
+# Cortex-M
+cortex-m = "0.7.7"
+cortex-m-rt = "0.7.5"
+
+
+# Embassy
 embassy-executor = { version = "0.9", features = [
   "arch-cortex-m",
   "executor-thread",
@@ -22,3 +26,23 @@ embassy-time = {version = "0.5.0"}
 
 embassy-usb-logger = "0.5.1"
 log = "0.4"
+
+
+# RP-HAL 
+embedded-hal = "1.0.0"
+rp235x-hal =  { version = "0.3.0", features = [
+	"binary-info",
+  "critical-section-impl",
+	"rt",
+] }
+
+rp-binary-info = "0.1.1"
+	
+usb-device = "0.3.2"
+usbd-serial = "0.2.2"
+heapless = "*"
+
+
+# No panic
+no-panic = "*"
+panic-halt = "*"
