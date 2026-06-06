@@ -1,5 +1,5 @@
 [package]
-name = "pico2-sandbox"
+name = "pico2-freertos"
 version = "0.1.0"
 edition = "2024"
 
@@ -9,23 +9,6 @@ edition = "2024"
 cortex-m = "0.7.7"
 cortex-m-rt = "0.7.5"
 
-
-# Embassy
-embassy-executor = { version = "0.9", features = [
-  "arch-cortex-m",
-  "executor-thread",
-] }
-
-embassy-rp = { version = "0.8.0", features = [
-  "rp235xa",
-  "time-driver",
-  "critical-section-impl"
-]}
-
-embassy-time = {version = "0.5.0"}
-
-embassy-usb-logger = "0.5.1"
-log = "0.4"
 
 
 # RP-HAL 
@@ -37,12 +20,16 @@ rp235x-hal =  { version = "0.3.0", features = [
 ] }
 
 rp-binary-info = "0.1.1"
+
+freertos-rust = "0.2.0"
 	
-usb-device = "0.3.2"
-usbd-serial = "0.2.2"
-heapless = "*"
+#usb-device = "0.3.2"
+#usbd-serial = "0.2.2"
+
+#heapless = "*"
+#panic-halt = "*"
 
 
-# No panic
-no-panic = "*"
-panic-halt = "*"
+[build-dependencies]
+freertos-cargo-build = "*"
+
