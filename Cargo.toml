@@ -1,35 +1,35 @@
 [package]
 name = "pico2-freertos"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
+#![no_std]
+
 
 [dependencies]
+freertos-rust = "0.2.0" 
+# Panic Handler
+panic-halt = "0.2.0"
 
-# Cortex-M
-cortex-m = "0.7.7"
-cortex-m-rt = "0.7.5"
-
-
-
-# RP-HAL 
 embedded-hal = "1.0.0"
-rp235x-hal =  { version = "0.3.0", features = [
-	"binary-info",
-  "critical-section-impl",
-	"rt",
+rp235x-hal = { version = "0.3.0", features = [
+    "binary-info",
+    "critical-section-impl",
+    "rt",
+    "defmt",
 ] }
-
 rp-binary-info = "0.1.1"
 
-freertos-rust = "0.2.0"
-	
-#usb-device = "0.3.2"
-#usbd-serial = "0.2.2"
 
-#heapless = "*"
-#panic-halt = "*"
+# USB Serial
+usb-device = "0.3.2"
+usbd-serial = "0.2.2"
+heapless = "*"
 
+embedded-alloc = "*"
 
 [build-dependencies]
-freertos-cargo-build = "*"
+cmake = "0.1.54"
 
+
+[profile.dev.build-override]
+debug = true

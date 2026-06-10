@@ -24,6 +24,11 @@ rustflags = ["-C", "link-arg=-Tlink.x"]
 runner = "picotool load -f --update --verify --execute  -t elf"
 rustflags = [
     "-C", "link-arg=--nmagic",
-    "-C", "link-arg=-Trp235x_riscv.x",
+    "-C", "link-arg=--no-relax-gp",
+#    "-C", "link-arg=-Trp235x_riscv.x",
+    "-C", "link-arg=-Tmemmap_default.ld", # TODO where does it come from?
 ] 
-#linker = "/home/severin/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3/bin/riscv32-unknown-elf-ld"
+
+# TODO using the riscv linker should be unnecessary, riscv-lld should work just as well 
+linker = "/home/severin/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3/bin/riscv32-unknown-elf-ld"
+

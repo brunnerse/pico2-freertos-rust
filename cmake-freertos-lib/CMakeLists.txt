@@ -6,6 +6,12 @@ set(PICO_BOARD "pico2")
 set(PICO_TOOLCHAIN_PATH "/home/severin/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3")
 set(PICO_GCC_TRIPLE "riscv32-unknown-elf")
 
+set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
+set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
+
+
+# TODO cleanup
 #include build functions from Pico SDK
 #include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 include(pico_sdk_import.cmake)
@@ -35,42 +41,13 @@ add_library(FreeRTOS_RP2350)
 target_link_libraries(FreeRTOS_RP2350 PUBLIC 
 	FreeRTOS-Kernel-Heap4
 
-    pico_multicore
-
-    hardware_riscv_platform_timer
-    hardware_exception
-
-
-    hardware_adc
-    hardware_base
-    hardware_claim
-    hardware_clocks
-    hardware_dma
-    hardware_flash
-    hardware_gpio
-    hardware_i2c
-    hardware_interp
-    hardware_irq
-    hardware_pio
-    hardware_pll
-    hardware_pwm
-    hardware_resets
-    hardware_spi
-    hardware_sync
-    hardware_timer
-    hardware_uart
-    hardware_vreg
-    hardware_watchdog
-
-
+	pico_runtime
+	pico_stdio
 )
+
+# include shim which the freertos-rust crate uses to call the FreeRTOS API 
+# TODO better path??
 target_sources(FreeRTOS_RP2350 PUBLIC 
 	/home/severin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/freertos-rust-0.2.0/src/freertos/shim.c
 )
-
-
-#target_include_directories(FreeRTOS_RP2350 PUBLIC 
-#	${FREERTOS_CONFIG_FILE_DIRECTORY}
-##	${FREERTOS_KERNEL_PATH}/portable/${COMPILER_ARCH_DIR}/include
-#)
 
