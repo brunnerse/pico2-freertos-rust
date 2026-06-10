@@ -1,8 +1,22 @@
 #![no_std]
 #![no_main]
 
+#![allow(unused)] //TODO remove later again
 
 use core::arch::asm;
+
+extern crate alloc; 
+
+use alloc::boxed::Box;
+
+
+// FreeRTOS stuff
+use freertos_rust as FR;
+use freertos_rust::FreeRtosUtils;
+
+#[global_allocator]
+static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
+
 
 use rp235x_hal::fugit::ExtU32;
 use rp235x_hal as hal; 
@@ -12,7 +26,9 @@ use hal::block::ImageDef;
 use embedded_hal::digital::{OutputPin, StatefulOutputPin};
 use embedded_hal::delay::{DelayNs};
 
-/*
+
+use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullNone, PullUp, PullDown};
+
 // For Serial writing
 use core::fmt::Write;
 use heapless::String;
@@ -21,13 +37,9 @@ use heapless::String;
 use usb_device::{class_prelude::*, prelude::*};
 // USB Communications Class Device support
 use usbd_serial::SerialPort;
-*/
-
-
 
 
 const XTAL_FREQ_HZ: u32 = 12_000_000u32;
-
 
  
 // Tell the Boot ROM about our application
@@ -50,29 +62,42 @@ pub static PICOTOOL_ENTRIES: [hal::binary_info::EntryAddr; 5] = [
 
 
 
-// FreeRTOS stuff
-use freertos_rust as FR;
-#[global_allocator]
-static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
+static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
 
 
-//static mut led_pin : Option<hal::gpio::Pin<Gpio25, FunctionSio<SioOutput>, PullDown>> = None;
-//static mut led_pin : Option<dyn StatefulOutputPin<hal::gpio::Error>> = None;
-//static mut led_pin : Option<dyn OutputPin<Error=core::convert::Infallible>> = None;
+// Based on example https://github.com/rp-rs/rp-hal-boards/blob/main/boards/rp-pico/examples/pico_usb_serial_interrupt.rs
+/// The USB Device Driver (shared with the interrupt).
+static mut USB_DEVICE: Option<UsbDevice<hal::usb::UsbBus>> = None;
 
-struct PinManager {
+/// The USB Bus Driver (shared with the interrupt).
+static mut USB_BUS: Option<UsbBusAllocator<hal::usb::UsbBus>> = None;
+
+/// The USB Serial Device Driver (shared with the interrupt).
+static mut USB_SERIAL: Option<SerialPort<hal::usb::UsbBus>> = None;
+
+fn serial_poll()
+{
+    match unsafe {USB_SERIAL.as_mut()} {
+        None => {} 
+        Some(serial) => {
+            //let class_list = [SerialPort<hal::usb::UsbBus>,];
+            //USB_DEVICE.as_ref().inspect(|u| u.poll(&mut [&mut serial]));
+            unsafe {
+            let usb_dev = USB_DEVICE.as_mut().unwrap().poll(&mut [serial]);
+            }
+            serial.flush();  
+            //let mut buf = [0u8; 64];
+            //let _ = serial.read(&mut buf);
+        }
+    }
 }
 
-impl PinManager {
-    fn new(pins : hal::gpio::Pins) -> PinManager {
-        let mut p : PinManager = PinManager{};
-        p
-    }
-
-    fn toggleLED(&self) {
-
-    }
-
+fn serial_write(buf: &[u8]) 
+{
+    match unsafe {USB_SERIAL.as_mut()} {
+        None => {} 
+        Some(serial) => { serial.write(buf);  }
+    };
 }
 
 
@@ -97,10 +122,8 @@ fn main() -> ! {
     )
     .unwrap();
 
-    watchdog.start(0_200.millis());
-
     let mut timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
-/* 
+ 
     // Set up the USB driver
     let usb_bus = UsbBusAllocator::new(hal::usb::UsbBus::new(
         pac.USB,
@@ -109,12 +132,20 @@ fn main() -> ! {
         true,
         &mut pac.RESETS,
     ));
+    unsafe {
+        USB_BUS = Some(usb_bus);
+    }
+
+    let usb_bus_ref = unsafe { USB_BUS.as_ref().unwrap()};
 
     // Set up the USB Communications Class Device driver
-    let mut serial = SerialPort::new(&usb_bus);
+    let mut serial = SerialPort::new(usb_bus_ref);
+    unsafe {
+        USB_SERIAL = Some(serial);
+    }
 
     // Create a USB device with a fake VID and PID
-    let mut usb_dev = UsbDeviceBuilder::new(&usb_bus, UsbVidPid(0x16c0, 0x27dd))
+    let mut usb_dev = UsbDeviceBuilder::new(usb_bus_ref, UsbVidPid(0x16c0, 0x27dd))
         .strings(&[StringDescriptors::default()
             .manufacturer("Fake company")
             .product("Serial port")
@@ -123,13 +154,10 @@ fn main() -> ! {
         .device_class(2) // from: https://www.usb.org/defined-class-codes
         .build();
 
+    unsafe {
+        USB_DEVICE = Some(usb_dev);
+    }
 
-    //TODO setup_clocks as function
-//    let clocks_mgr = setup_clocks(&peripherals);
-
-//    let mut serial = setup_usb_serial(&peripherals);
-    serial.write(b"Hello, world!\r\n").unwrap();
-*/
 
    // The single-cycle I/O block controls our GPIO pins
     let sio = hal::Sio::new(pac.SIO);
@@ -142,40 +170,78 @@ fn main() -> ! {
         &mut pac.RESETS,
     );
 
-    //For external LED connected on GPIO 16
-//    let mut pwm = pwm::Pwm::new_output_a(peripherals.PWM_SLICE0, peripherals.PIN_16, Default::default());
 
-//    assert!(pwm.set_duty_cycle(pwm.max_duty_cycle()  / 2).is_ok());
 
-//    let mut led_pin = digital:::Output::new(peripherals.PIN_25, gpio::Level::High); 
-    let mut pin = pins.gpio25.into_push_pull_output();
-    pin.toggle();
-    pin.set_high();
-/*     unsafe {
-        led_pin = Some(pins.gpio25.into_push_pull_output());
-        led_pin.unwrap().set_high();
+    // Test allocator
+    let mut b = Box::new(5);
+
+    // 
+    let mut temp_led_pin = pins.gpio25.into_push_pull_output();
+    unsafe {
+        LED_PIN = Some(temp_led_pin.into_dyn_pin());
     }
-*/
 
-    FR::FreeRtosUtils::scheduler_state();
-    FR::FreeRtosUtils::get_number_of_tasks();
+
+    // Start two FreeRTOS tasks
+    let task1 = FR::Task::new().name("example")
+        .priority(FR::TaskPriority(2))
+        .start(task_example).unwrap();
+    let task2 = FR::Task::new().name("blink")
+        .priority(FR::TaskPriority(3))
+        .start(task_blink).unwrap();
+
+
+
+
+    let mut last_time_ms = 0;
 
     loop {
-        let time = timer.get_counter(); // TODO convert to millis
-/*
-        let mut text : String<32> = String::new();
-        writeln!(&mut text, "t = {time} I am here!").unwrap();
-        serial.write(text.as_bytes()).unwrap();
-*/
-        timer.delay_ms(1000);
-        pin.toggle();
+        let time_ms = timer.get_counter().duration_since_epoch().to_millis(); 
+        let mut text : String<128> = String::new();
+
+        if time_ms - last_time_ms > 1000 {
+            last_time_ms = time_ms;
+            write!(&mut text, "t = {time_ms}ms\r\n").unwrap();
+            unsafe {let _ = USB_SERIAL.as_mut().unwrap().write(text.as_bytes());}
+            text.clear();
+
+            let state = FreeRtosUtils::scheduler_state();
+            let tasks = FreeRtosUtils::get_number_of_tasks();
+            write!(&mut text, "Scheduler state: {state:?}, number of tasks: {tasks}\r\n").unwrap();
+            serial_write(text.as_bytes());
+
+            // Toggle the LED
+            if time_ms < 5000 {
+                vApplicationTickHook(); 
+            }
+
+            if time_ms > 5000 && state == FR::FreeRtosSchedulerState::NotStarted {
+                unsafe {let _ = USB_SERIAL.as_mut().unwrap().write(text.as_bytes());}
+                serial_write(b"Starting scheduler...");
+                FreeRtosUtils::start_scheduler();
+            }
+        }
+
+        // Need to constantly poll and read, otherwise device is not recognized as USB serial
+        serial_poll();
+
     }
 
 }
 
 
 #[unsafe(no_mangle)]
+#[allow(non_snake_case)]
 fn vApplicationTickHook() {
+
+    // Toggle LED on each tick
+    unsafe {
+        match LED_PIN.as_mut() {
+            Some(p) => {p.toggle();}
+            None => {} 
+        }
+    }
+
     let tick_count = FR::FreeRtosUtils::get_tick_count();
     let tick_duration_ms = FR::FreeRtosUtils::get_tick_count_duration().to_ms();
 //    println!("--- Tick {} ({} ms) --- ", tick_count, tick_count * tick_duration_ms); 
@@ -185,13 +251,16 @@ fn vApplicationTickHook() {
         Some(3));
     println!("{systemstate}\n--------\n");
 */
-
-    // Toggle LED at Tick
-
+    serial_write(b"|");
 
 }
+
 #[unsafe(no_mangle)]
+#[allow(non_snake_case)]
 fn vApplicationIdleHook() {
+    // Simply use idle hook for polling  -> USB is polled regularly
+    serial_poll();
+    serial_write(b".");
 }
 
 
@@ -210,6 +279,18 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
 }
 
 
+fn task_example(task : FR::Task) {
+
+    let mut delay = FR::TaskDelay::new();
+    let period_ms = 2000; 
+    let period_ticks = FR::Duration::ms(period_ms);
+
+    loop {
+        //delay.delay_until(period_ticks); // This would be correct but doesn't work with posix
+        FR::CurrentTask::delay(period_ticks);
+        //println!("[{}] active", task.get_name().unwrap());
+    }
+}
 
 fn task_blink(task : FR::Task) {
 
