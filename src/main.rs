@@ -75,6 +75,7 @@ static mut USB_BUS: Option<UsbBusAllocator<hal::usb::UsbBus>> = None;
 /// The USB Serial Device Driver (shared with the interrupt).
 static mut USB_SERIAL: Option<SerialPort<hal::usb::UsbBus>> = None;
 
+#[allow(static_mut_refs)]
 fn serial_poll()
 {
     match unsafe {USB_SERIAL.as_mut()} {
@@ -83,7 +84,7 @@ fn serial_poll()
             //let class_list = [SerialPort<hal::usb::UsbBus>,];
             //USB_DEVICE.as_ref().inspect(|u| u.poll(&mut [&mut serial]));
             unsafe {
-            let usb_dev = USB_DEVICE.as_mut().unwrap().poll(&mut [serial]);
+                let _ = USB_DEVICE.as_mut().unwrap().poll(&mut [serial]);
             }
             serial.flush();  
             //let mut buf = [0u8; 64];
@@ -100,6 +101,8 @@ fn serial_write(buf: &[u8])
     };
 }
 
+
+static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
 
 #[hal::entry]
 fn main() -> ! {
@@ -190,6 +193,11 @@ fn main() -> ! {
         .priority(FR::TaskPriority(3))
         .start(task_blink).unwrap();
 
+    // Create a Queue between the tasks
+    let queue1 = FR::Queue::<()>::new(5).unwrap();
+    unsafe {
+        QUEUE_EXAMPLE = Some(queue1);
+    }
 
 
 
@@ -211,13 +219,13 @@ fn main() -> ! {
             serial_write(text.as_bytes());
 
             // Toggle the LED
-            if time_ms < 5000 {
+            if time_ms < 10000 {
                 vApplicationTickHook(); 
             }
 
-            if time_ms > 5000 && state == FR::FreeRtosSchedulerState::NotStarted {
-                unsafe {let _ = USB_SERIAL.as_mut().unwrap().write(text.as_bytes());}
+            if time_ms > 10000 && state == FR::FreeRtosSchedulerState::NotStarted {
                 serial_write(b"Starting scheduler...");
+                timer.delay_ms(200);
                 FreeRtosUtils::start_scheduler();
             }
         }
@@ -265,15 +273,15 @@ fn vApplicationIdleHook() {
 
 
 #[panic_handler]
-fn panic(_info: &core::panic::PanicInfo) -> ! {
+fn panic(info: &core::panic::PanicInfo) -> ! {
 
-/* 
+    let mut text : String<128> = String::new();
 	match info.location() {
-			Some(loc) => 
-				log::error!("Panic '{}' at file {} line {}", info.message(), loc.file(), loc.line()),
-			_ => log::error!("Panic '{}' (location unknown)", info.message())
+			Some(loc) => { write!(&mut text, "Panic '{}' at file {} line {}", info.message(), loc.file(), loc.line()); },
+			_ => { write!(&mut text, "Panic '{}' (location unknown)", info.message()); }
 	}
-*/
+    serial_write(text.as_bytes());
+
     unsafe{ asm!("ebreak"); }
     loop {};
 }
@@ -285,10 +293,17 @@ fn task_example(task : FR::Task) {
     let period_ms = 2000; 
     let period_ticks = FR::Duration::ms(period_ms);
 
+    let queue = unsafe { QUEUE_EXAMPLE.as_ref().unwrap() };
+
     loop {
         //delay.delay_until(period_ticks); // This would be correct but doesn't work with posix
         FR::CurrentTask::delay(period_ticks);
-        //println!("[{}] active", task.get_name().unwrap());
+
+        let mut text : String<128> = String::new();
+        write!(&mut text, "[{}] active \r\n", task.get_name().unwrap()).unwrap();
+        serial_write(text.as_bytes());
+
+        queue.send((), FR::Duration::zero()).inspect_err(|e| serial_write(b"Failed to send to queue\r\n"));
     }
 }
 
@@ -299,15 +314,17 @@ fn task_blink(task : FR::Task) {
     watchdog.start(1000_u32.millis()); // TODO max duration??
 
     loop {
-        led_pin.toggle();
-        timer.delay_ms(500);
-
-        // 
-//        watchdog.feed();
-
-
+        watchdog.feed();
     }
 */
-    loop {}
+    let queue = unsafe { QUEUE_EXAMPLE.as_ref().unwrap() };
+    loop {
+        match queue.receive(FR::Duration::infinite()) {
+            Ok(_) => {
+                unsafe {LED_PIN.as_mut().unwrap().toggle();}
+            }
+            Err(e) => { serial_write(b"Queue receive failed!") }
+        }
+    }
 
 }

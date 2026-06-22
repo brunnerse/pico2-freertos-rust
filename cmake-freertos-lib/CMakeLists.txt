@@ -10,6 +10,8 @@ set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
 set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
 
+add_compile_definitions(PUBLIC PICO_USE_SW_SPIN_LOCKS=0)
+
 
 # TODO cleanup
 #include build functions from Pico SDK

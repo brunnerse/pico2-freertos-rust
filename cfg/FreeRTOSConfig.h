@@ -45,7 +45,7 @@
 #define configTICK_RATE_HZ                         ( 4 )              
 #define configKERNEL_PROVIDED_STATIC_MEMORY        1
 #define configMINIMAL_STACK_SIZE                   ( ( unsigned short ) 4096) /* The stack size being passed is equal to the minimum stack size needed by pthread_create(). */
-#define configTOTAL_HEAP_SIZE                      ( ( size_t ) ( 65 * 1024 ) )
+#define configTOTAL_HEAP_SIZE                      ( ( size_t ) ( 128 * 1024 ) )
 #define configMAX_TASK_NAME_LEN                    ( 12 )
 #define configUSE_TRACE_FACILITY                   1
 #define configUSE_16_BIT_TICKS                     0
