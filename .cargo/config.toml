@@ -7,15 +7,20 @@ RISCV_TOOLCHAIN_PATH = "/home/severin/raspberry-pi-pico/toolchain_RISCV/RISCV_ZC
 
 [build]
 # Specify build target architecture
-#target = "thumbv8m.main-none-eabihf"
-target = "riscv32imac-unknown-none-elf"
+target = "thumbv8m.main-none-eabihf"
+#target = "riscv32imac-unknown-none-elf"
 
 
 [target.thumbv8m.main-none-eabihf]
 # Specify flashing: Load binary via picotool
 runner = "picotool load -f -uvx -t elf"
 # 
-rustflags = ["-C", "link-arg=-Tlink.x"]
+rustflags = [
+#	"-C", "link-arg=-Tlink.x",
+    "-C", "link-arg=-Tmemmap_default.ld", # TODO where does it come from?
+    "-C", "link-arg=--nmagic",
+    "-C", "link-arg=--no-relax-gp",
+]
 
 
 # Different target: RISC-V Core of the rp2350 

@@ -62,6 +62,13 @@ pub static PICOTOOL_ENTRIES: [hal::binary_info::EntryAddr; 5] = [
 ];
 
 
+#[unsafe(no_mangle)]
+fn __pre_init() {
+}
+
+#[unsafe(no_mangle)]
+fn vPortValidateInterruptPriority() {
+}
 
 static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
 
@@ -109,8 +116,7 @@ static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
 #[hal::entry]
 fn main() -> ! {
 
-    unsafe{asm!("ebreak");}
-//    unsafe{asm!("j _reset_handler")};
+//    unsafe{asm!("ebreak");}
 
     //let mut pac = hal::pac::Peripherals::take().unwrap();
     let mut pac = unsafe {
@@ -295,7 +301,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
 	}
     serial_write(text.as_bytes());
 
-    unsafe{ asm!("ebreak"); }
+//    unsafe{ asm!("ebreak"); }
     loop {};
 }
 

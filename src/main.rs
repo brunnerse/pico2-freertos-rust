@@ -2,6 +2,7 @@
 #![no_main]
 
 #![allow(unused)] //TODO remove later again
+#![allow(static_mut_refs)]
 
 use core::arch::asm;
 
@@ -60,6 +61,15 @@ pub static PICOTOOL_ENTRIES: [hal::binary_info::EntryAddr; 5] = [
     hal::binary_info::rp_program_build_attribute!(),
 ];
 
+#[unsafe(no_mangle)]
+fn __pre_init() {
+
+}
+
+#[unsafe(no_mangle)]
+fn vPortValidateInterruptPriority() {
+}
+
 
 
 static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
@@ -75,7 +85,6 @@ static mut USB_BUS: Option<UsbBusAllocator<hal::usb::UsbBus>> = None;
 /// The USB Serial Device Driver (shared with the interrupt).
 static mut USB_SERIAL: Option<SerialPort<hal::usb::UsbBus>> = None;
 
-#[allow(static_mut_refs)]
 fn serial_poll()
 {
     match unsafe {USB_SERIAL.as_mut()} {
@@ -107,7 +116,9 @@ static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
 #[hal::entry]
 fn main() -> ! {
 
-    let mut pac = hal::pac::Peripherals::take().unwrap();
+    let mut pac = unsafe {
+        hal::pac::Peripherals::steal()  // instead of take
+    };
 
 
    // Set up the watchdog driver - needed by the clock setup code
@@ -127,6 +138,7 @@ fn main() -> ! {
 
     let mut timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
  
+ /*
     // Set up the USB driver
     let usb_bus = UsbBusAllocator::new(hal::usb::UsbBus::new(
         pac.USB,
@@ -161,6 +173,7 @@ fn main() -> ! {
         USB_DEVICE = Some(usb_dev);
     }
 
+    */
 
    // The single-cycle I/O block controls our GPIO pins
     let sio = hal::Sio::new(pac.SIO);
@@ -176,7 +189,7 @@ fn main() -> ! {
 
 
     // Test allocator
-    let mut b = Box::new(5);
+    //let mut b = Box::new(5);
 
     // 
     let mut temp_led_pin = pins.gpio25.into_push_pull_output();
@@ -282,7 +295,7 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
 	}
     serial_write(text.as_bytes());
 
-    unsafe{ asm!("ebreak"); }
+//    unsafe{ asm!("ebreak"); }
     loop {};
 }
 

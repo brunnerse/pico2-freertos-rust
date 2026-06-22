@@ -15,7 +15,6 @@ rp235x-hal = { version = "0.3.0", features = [
     "binary-info",
     "critical-section-impl",
     "rt",
-    "defmt",
 ] }
 rp-binary-info = "0.1.1"
 
