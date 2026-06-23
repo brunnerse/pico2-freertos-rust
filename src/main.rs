@@ -6,7 +6,7 @@
 
 use core::arch::asm;
 
-
+use cortex_m;
 
 // FreeRTOS stuff
 use freertos_rust as FR;
@@ -23,7 +23,8 @@ use alloc::boxed::Box;
 
 
 
-use rp235x_hal::fugit::ExtU32;
+use rp235x_hal::fugit::{ExtU32, MicrosDurationU32};
+use rp235x_hal::timer::Alarm;
 use rp235x_hal as hal; 
 
 use hal::block::ImageDef;
@@ -117,6 +118,23 @@ fn serial_write(buf: &[u8])
 }
 
 
+use hal::pac::interrupt;
+use hal::vector_table::VectorTable;
+
+// Memory that will hold our vector table in RAM
+static mut RAM_VTABLE: VectorTable = VectorTable::new();
+
+static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
+
+extern "C" fn timer_irq0_handler() {
+    let mut alarm = unsafe {ALARM.as_mut().unwrap()};
+    alarm.clear_interrupt();
+
+    serial_write(b"Inside timer irq0 handler\r\n");
+
+    let _ = alarm.schedule(MicrosDurationU32::millis(2000));
+}
+
 
 #[hal::entry]
 fn main() -> ! {
@@ -190,7 +208,6 @@ fn main() -> ! {
     );
 
 
-
     // Test allocator
     //let mut b = Box::new(5);
 
@@ -213,6 +230,37 @@ fn main() -> ! {
     unsafe {
         QUEUE_EXAMPLE = Some(queue1);
     }
+
+
+    // Setup vector table
+    // Need to make a reference to the Peripheral Base at this scope to avoid confusing the borrow checker
+    let ppb = &mut pac.PPB;
+    let ram_vtable = unsafe { &mut RAM_VTABLE };
+    // Copy the vector table that cortex_m_rt produced into the RAM vector table
+    ram_vtable.init(ppb);
+    // Replace the function that is called on Alarm0 interrupts with a new one
+    ram_vtable.register_handler(
+        hal::pac::Interrupt::TIMER0_IRQ_0 as usize,
+        timer_irq0_handler
+    );
+    unsafe {
+        ram_vtable.activate(ppb);
+    }
+
+    // Unmask the timer0 IRQ so that it will generate an interrupt
+    unsafe {
+        cortex_m::peripheral::NVIC::unmask(hal::pac::Interrupt::TIMER0_IRQ_0);
+    }
+
+    let mut alarm = timer.alarm_0().unwrap();
+    alarm.enable_interrupt();
+    alarm.schedule(MicrosDurationU32::secs(5));
+    unsafe {
+        ALARM = Some(alarm);
+    }
+
+
+
 
 
     let mut last_time_ms = 0;
