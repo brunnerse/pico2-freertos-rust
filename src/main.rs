@@ -1,7 +1,10 @@
 #![no_std]
 #![no_main]
 
-#![allow(unused)] //TODO remove later again
+
+//TODO remove later again
+#![allow(unused)] 
+#![allow(static_mut_refs)]
 
 use core::arch::asm;
 
@@ -19,7 +22,10 @@ static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
 
 
 use rp235x_hal::fugit::ExtU32;
+use rp235x_hal::timer::{Alarm, CopyableTimer0};
 use rp235x_hal as hal; 
+
+use hal::pac::interrupt;
 
 use hal::block::ImageDef;
 
@@ -104,8 +110,71 @@ fn serial_write(buf: &[u8])
 
 static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
 
+
+/*
+extern "C" {
+    pub fn _reset_handler();
+}
+*/
+
+static mut TIMER: Option<hal::Timer<CopyableTimer0>> = None;
+
+#[unsafe(no_mangle)]
+#[allow(non_snake_case)]
+fn vPortSetupTimerInterrupt( ) {
+    serial_write(b"Setting up timer...\r\n");
+
+/* 
+    riscv_timer_set_fullspeed(true);
+    uint64_t ullCurrentTime = riscv_timer_get_mtime();
+    uxTimerIncrementsForOneTick = ( size_t ) ( ( clock_get_hz( clk_sys ) ) / ( configTICK_RATE_HZ ) ); /* Assumes increment won't go over 32-bits. */
+
+    pullMachineTimerCompareRegister = ( volatile uint64_t * ) &sio_hw->mtimecmp;
+
+    ullNextTime = ullCurrentTime + uxTimerIncrementsForOneTick;
+    *pullMachineTimerCompareRegister = ullNextTime;
+
+    /* Prepare the time to use after the next tick interrupt. */
+    ullNextTime += uxTimerIncrementsForOneTick;
+
+    extern void freertos_risc_v_mtimer_interrupt_handler(void);
+#if 1
+    irq_set_exclusive_handler(SIO_IRQ_MTIMECMP, freertos_risc_v_mtimer_interrupt_handler);
+    irq_set_enabled(SIO_IRQ_MTIMECMP, true);
+    */
+}
+
+// Regular interrupt handler for Alarm0. The `interrupt` macro will perform some transformations to ensure
+// that this interrupt entry ends up in the vector table.
+#[allow(non_snake_case)]
+#[unsafe(no_mangle)]
+fn TIMER0_IRQ_0() {
+    serial_write(b"Inside timer0 ISR!\r\n");
+        /*let ledalarm = LED_AND_ALARM.borrow(cs).take();
+        if let Some((mut led, mut alarm)) = ledalarm {
+            // Clear the alarm interrupt or this interrupt service routine will keep firing
+            alarm.clear_interrupt();
+            // Schedule a new alarm after SLOW_BLINK_INTERVAL_US have passed (1 second)
+            let _ = alarm.schedule(SLOW_BLINK_INTERVAL_US);
+            // Blink the LED so we know we hit this interrupt
+            led.toggle().unwrap();
+            // Return LED_AND_ALARM into our static variable
+            LED_AND_ALARM
+                .borrow(cs)
+                .replace_with(|_| Some((led, alarm)));
+        }
+    });
+    */
+}
+
+
+//    extern void freertos_risc_v_mtimer_interrupt_handler(void);
+//    irq_set_exclusive_handler(SIO_IRQ_MTIMECMP, freertos_risc_v_mtimer_interrupt_handler);
+
 #[hal::entry]
 fn main() -> ! {
+
+//    unsafe {_reset_handler();}
 
     let mut pac = hal::pac::Peripherals::take().unwrap();
 
@@ -126,6 +195,13 @@ fn main() -> ! {
     .unwrap();
 
     let mut timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
+
+    let mut copyTimer = timer.clone();
+
+    //let mut alarm0 = copyTimer.alarm_0().unwrap();
+
+    //alarm0.enable_interrupt();
+    //alarm0.schedule(10_000_000.micros());
  
     // Set up the USB driver
     let usb_bus = UsbBusAllocator::new(hal::usb::UsbBus::new(
@@ -176,7 +252,8 @@ fn main() -> ! {
 
 
     // Test allocator
-    let mut b = Box::new(5);
+//    let mut b = Box::new(5);
+    //let mut mtimer  = sio.m 
 
     // 
     let mut temp_led_pin = pins.gpio25.into_push_pull_output();
@@ -224,7 +301,7 @@ fn main() -> ! {
             }
 
             if time_ms > 10000 && state == FR::FreeRtosSchedulerState::NotStarted {
-                serial_write(b"Starting scheduler...");
+                serial_write(b"Starting scheduler...\r\n");
                 timer.delay_ms(200);
                 FreeRtosUtils::start_scheduler();
             }
@@ -297,7 +374,7 @@ fn task_example(task : FR::Task) {
 
     loop {
         //delay.delay_until(period_ticks); // This would be correct but doesn't work with posix
-        FR::CurrentTask::delay(period_ticks);
+        //FR::CurrentTask::delay(period_ticks);
 
         let mut text : String<128> = String::new();
         write!(&mut text, "[{}] active \r\n", task.get_name().unwrap()).unwrap();
