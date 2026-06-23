@@ -6,17 +6,21 @@
 
 use core::arch::asm;
 
-extern crate alloc; 
-
-use alloc::boxed::Box;
 
 
 // FreeRTOS stuff
 use freertos_rust as FR;
 use freertos_rust::FreeRtosUtils;
 
+ 
 #[global_allocator]
 static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
+
+// Can only use extern create alloc when providing a global_allocator
+extern crate alloc; 
+
+use alloc::boxed::Box;
+
 
 
 use rp235x_hal::fugit::ExtU32;
@@ -85,6 +89,8 @@ static mut USB_BUS: Option<UsbBusAllocator<hal::usb::UsbBus>> = None;
 /// The USB Serial Device Driver (shared with the interrupt).
 static mut USB_SERIAL: Option<SerialPort<hal::usb::UsbBus>> = None;
 
+static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
+
 fn serial_poll()
 {
     match unsafe {USB_SERIAL.as_mut()} {
@@ -111,7 +117,6 @@ fn serial_write(buf: &[u8])
 }
 
 
-static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
 
 #[hal::entry]
 fn main() -> ! {
@@ -138,7 +143,6 @@ fn main() -> ! {
 
     let mut timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
  
- /*
     // Set up the USB driver
     let usb_bus = UsbBusAllocator::new(hal::usb::UsbBus::new(
         pac.USB,
@@ -173,7 +177,6 @@ fn main() -> ! {
         USB_DEVICE = Some(usb_dev);
     }
 
-    */
 
    // The single-cycle I/O block controls our GPIO pins
     let sio = hal::Sio::new(pac.SIO);
@@ -197,7 +200,6 @@ fn main() -> ! {
         LED_PIN = Some(temp_led_pin.into_dyn_pin());
     }
 
-
     // Start two FreeRTOS tasks
     let task1 = FR::Task::new().name("example")
         .priority(FR::TaskPriority(2))
@@ -211,7 +213,6 @@ fn main() -> ! {
     unsafe {
         QUEUE_EXAMPLE = Some(queue1);
     }
-
 
 
     let mut last_time_ms = 0;
@@ -236,7 +237,7 @@ fn main() -> ! {
                 vApplicationTickHook(); 
             }
 
-            if time_ms > 10000 && state == FR::FreeRtosSchedulerState::NotStarted {
+            if time_ms > 10000 { //&& state == FR::FreeRtosSchedulerState::NotStarted {
                 serial_write(b"Starting scheduler...");
                 timer.delay_ms(200);
                 FreeRtosUtils::start_scheduler();
@@ -262,11 +263,11 @@ fn vApplicationTickHook() {
             None => {} 
         }
     }
-
+/*
     let tick_count = FR::FreeRtosUtils::get_tick_count();
     let tick_duration_ms = FR::FreeRtosUtils::get_tick_count_duration().to_ms();
 //    println!("--- Tick {} ({} ms) --- ", tick_count, tick_count * tick_duration_ms); 
-/* 
+ 
     let systemstate = FR::FreeRtosUtils::get_all_tasks(
         //Some( FR::FreeRtosUtils::get_number_of_tasks())); // leads to segfault
         Some(3));
@@ -299,7 +300,6 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     loop {};
 }
 
-
 fn task_example(task : FR::Task) {
 
     let mut delay = FR::TaskDelay::new();
@@ -321,7 +321,6 @@ fn task_example(task : FR::Task) {
 }
 
 fn task_blink(task : FR::Task) {
-
 /* 
     // Set up watchdog to reset after 10s
     watchdog.start(1000_u32.millis()); // TODO max duration??
@@ -339,5 +338,4 @@ fn task_blink(task : FR::Task) {
             Err(e) => { serial_write(b"Queue receive failed!") }
         }
     }
-
 }

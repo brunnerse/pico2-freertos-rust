@@ -63,7 +63,6 @@ fn main() {
 
 
 
-    println!("cargo:warning={}", "/home/test"); 
     println!("cargo:rustc-link-search={}", cmake_build_dir.as_path().display()); // File is libFreeRTOS_RP2350.a
     println!("cargo:rustc-link-lib=FreeRTOS_RP2350"); // File is libFreeRTOS_RP2350.a
 
