@@ -21,7 +21,7 @@ extern crate alloc;
 
 use alloc::boxed::Box;
 
-
+use rp235x_hal::clocks::ClockSource;
 
 use rp235x_hal::fugit::{ExtU32, MicrosDurationU32};
 use rp235x_hal::timer::Alarm;
@@ -127,12 +127,21 @@ static mut RAM_VTABLE: VectorTable = VectorTable::new();
 static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
 
 extern "C" fn timer_irq0_handler() {
-    let mut alarm = unsafe {ALARM.as_mut().unwrap()};
-    alarm.clear_interrupt();
+    match unsafe {ALARM.as_mut()} {
+        Some(alarm) =>  {
+            alarm.clear_interrupt();
+            let _ = alarm.schedule(MicrosDurationU32::millis(2000));
+        }
+        None => {}
+
+    }
 
     serial_write(b"Inside timer irq0 handler\r\n");
+}
 
-    let _ = alarm.schedule(MicrosDurationU32::millis(2000));
+
+
+extern "C" fn __unhandled_user_irq() {
 }
 
 
@@ -158,6 +167,7 @@ fn main() -> ! {
         &mut watchdog,
     )
     .unwrap();
+
 
     let mut timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
  
@@ -232,6 +242,14 @@ fn main() -> ! {
     }
 
 
+    let sys_clk_freq = clocks.system_clock.get_freq();
+    unsafe {
+        extern "C" {fn clock_set_reported_hz(clock : i32, hz: u32); }
+        clock_set_reported_hz(5, sys_clk_freq.to_Hz());
+
+    }
+
+
     // Setup vector table
     // Need to make a reference to the Peripheral Base at this scope to avoid confusing the borrow checker
     let ppb = &mut pac.PPB;
@@ -243,6 +261,18 @@ fn main() -> ! {
         hal::pac::Interrupt::TIMER0_IRQ_0 as usize,
         timer_irq0_handler
     );
+
+    let fun_handle = timer_irq0_handler;
+
+    unsafe {
+        
+        ram_vtable.register_handler(
+            14,
+        //    unsafe {__unhandled_user_irq  }
+            __unhandled_user_irq
+        );
+    }
+
     unsafe {
         ram_vtable.activate(ppb);
     }
@@ -281,14 +311,13 @@ fn main() -> ! {
             serial_write(text.as_bytes());
 
             // Toggle the LED
-            if time_ms < 10000 {
-                vApplicationTickHook(); 
-            }
+            vApplicationTickHook(); 
 
-            if time_ms > 10000 { //&& state == FR::FreeRtosSchedulerState::NotStarted {
+            if time_ms > 4000 { //&& state == FR::FreeRtosSchedulerState::NotStarted {
                 serial_write(b"Starting scheduler...");
                 timer.delay_ms(200);
                 FreeRtosUtils::start_scheduler();
+                panic!("Should never get here");
             }
         }
 

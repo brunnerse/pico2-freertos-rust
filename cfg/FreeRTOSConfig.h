@@ -43,6 +43,8 @@
 #define configENABLE_TRUSTZONE 0
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY 10
 
+#define configNUMBER_OF_CORES 1
+
 #define configUSE_PREEMPTION                       1
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION    0
 #define configUSE_IDLE_HOOK                        1
