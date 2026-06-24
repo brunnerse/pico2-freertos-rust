@@ -17,11 +17,13 @@ use alloc::boxed::Box;
 use freertos_rust as FR;
 use freertos_rust::FreeRtosUtils;
 
+use rp235x_hal::clocks::ClockSource;
+
 #[global_allocator]
 static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
 
 
-use rp235x_hal::fugit::ExtU32;
+use rp235x_hal::fugit::{ExtU32, MicrosDurationU32};
 use rp235x_hal::timer::{Alarm, CopyableTimer0};
 use rp235x_hal as hal; 
 
@@ -110,6 +112,8 @@ fn serial_write(buf: &[u8])
 
 static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
 
+static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
+
 
 /*
 extern "C" {
@@ -144,6 +148,21 @@ fn vPortSetupTimerInterrupt( ) {
     */
 }
 
+/* 
+extern "C" fn timer_irq0_handler() {
+    match unsafe {ALARM.as_mut()} {
+        Some(alarm) =>  {
+            alarm.clear_interrupt();
+            let _ = alarm.schedule(MicrosDurationU32::millis(2000));
+        }
+        None => {}
+
+    }
+
+    serial_write(b"Inside timer irq0 handler\r\n");
+}
+*/
+
 // Regular interrupt handler for Alarm0. The `interrupt` macro will perform some transformations to ensure
 // that this interrupt entry ends up in the vector table.
 #[allow(non_snake_case)]
@@ -174,9 +193,11 @@ fn TIMER0_IRQ_0() {
 #[hal::entry]
 fn main() -> ! {
 
-//    unsafe {_reset_handler();}
+    extern "C" {fn _reset_handler(); }
+    unsafe {_reset_handler();}
 
     let mut pac = hal::pac::Peripherals::take().unwrap();
+//    let mut pac = unsafe { hal::pac::Peripherals::steal() };
 
 
    // Set up the watchdog driver - needed by the clock setup code
@@ -193,6 +214,7 @@ fn main() -> ! {
         &mut watchdog,
     )
     .unwrap();
+
 
     let mut timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
 
@@ -266,15 +288,44 @@ fn main() -> ! {
     let task1 = FR::Task::new().name("example")
         .priority(FR::TaskPriority(2))
         .start(task_example).unwrap();
+/* 
     let task2 = FR::Task::new().name("blink")
         .priority(FR::TaskPriority(3))
         .start(task_blink).unwrap();
+*/
 
     // Create a Queue between the tasks
     let queue1 = FR::Queue::<()>::new(5).unwrap();
     unsafe {
         QUEUE_EXAMPLE = Some(queue1);
     }
+
+/* 
+    let sys_clk_freq = clocks.system_clock.get_freq();
+    unsafe {
+        extern "C" {fn clock_set_reported_hz(clock : i32, hz: u32); }
+        clock_set_reported_hz(5, sys_clk_freq.to_Hz());
+
+    }
+    */
+
+
+    /* 
+    // Unmask the timer0 IRQ so that it will generate an interrupt
+    unsafe {
+        cortex_m::peripheral::NVIC::unmask(hal::pac::Interrupt::TIMER0_IRQ_0);
+    }
+
+    let mut alarm = timer.alarm_0().unwrap();
+    alarm.enable_interrupt();
+    alarm.schedule(MicrosDurationU32::secs(5));
+    unsafe {
+        ALARM = Some(alarm);
+    }
+    */
+
+
+    //FreeRtosUtils::start_scheduler();
 
 
 
@@ -296,14 +347,14 @@ fn main() -> ! {
             serial_write(text.as_bytes());
 
             // Toggle the LED
-            if time_ms < 10000 {
-                vApplicationTickHook(); 
-            }
+            vApplicationTickHook(); 
 
-            if time_ms > 10000 && state == FR::FreeRtosSchedulerState::NotStarted {
+            if time_ms > 4000 && state == FR::FreeRtosSchedulerState::NotStarted {
                 serial_write(b"Starting scheduler...\r\n");
                 timer.delay_ms(200);
+                unsafe{ asm!("ebreak\n");}
                 FreeRtosUtils::start_scheduler();
+                panic!("Should never get here");
             }
         }
 
@@ -379,6 +430,8 @@ fn task_example(task : FR::Task) {
         let mut text : String<128> = String::new();
         write!(&mut text, "[{}] active \r\n", task.get_name().unwrap()).unwrap();
         serial_write(text.as_bytes());
+
+        unsafe {LED_PIN.as_mut().unwrap().toggle();}
 
         queue.send((), FR::Duration::zero()).inspect_err(|e| serial_write(b"Failed to send to queue\r\n"));
     }

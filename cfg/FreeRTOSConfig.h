@@ -37,6 +37,9 @@
 * https://www.FreeRTOS.org/a00110.html
 *----------------------------------------------------------*/
 
+
+#define configNUMBER_OF_CORES 1
+
 #define configUSE_PREEMPTION                       1
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION    0
 #define configUSE_IDLE_HOOK                        1

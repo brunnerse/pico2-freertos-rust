@@ -26,6 +26,7 @@ rustflags = [
     "-C", "link-arg=--nmagic",
     "-C", "link-arg=--no-relax-gp",
 #    "-C", "link-arg=-Trp235x_riscv.x",
+#    "-C", "link-arg=-Trp235x_riscv_extra.x",
     "-C", "link-arg=-Tmemmap_default.ld", # TODO where does it come from?
 ] 
 
