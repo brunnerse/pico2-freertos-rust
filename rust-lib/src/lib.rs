@@ -36,38 +36,38 @@ use embedded_hal::delay::{DelayNs};
 
 use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullNone, PullUp, PullDown};
 
+
+const XTAL_FREQ_HZ: u32 = 12_000_000u32;
+
+
+
 // For Serial writing
 use core::fmt::Write;
 use heapless::String;
 
-const XTAL_FREQ_HZ: u32 = 12_000_000u32;
-
- 
-
-static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
-
-
-
-static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
-
-//static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
-
-static mut TIMER: Option<hal::Timer<CopyableTimer0>> = None;
-
-
+// Use stdio_putchar function from pico_stdlib
 extern "C" { fn stdio_putchar_raw(c: i32); }
 
 macro_rules! print {
     ($($arg:tt)*) => {
         let mut text : String<128> = String::new();
-        write!(&mut text, $($arg)*).expect("write! inside print! failed");
+        write!(&mut text, $($arg)*).expect("write! (inside print! macro) failed");
         for &c in text.as_bytes() {
             unsafe { stdio_putchar_raw(c as i32); }
         } 
     };
-
 }
 
+
+
+ 
+
+static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
+
+//static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
+
+static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
+static mut TIMER: Option<hal::Timer<CopyableTimer0>> = None;
 
 
 /* 
@@ -169,12 +169,12 @@ extern "C" fn rust_main()  {
 
 
     // Start two FreeRTOS tasks
-    let task1 = FR::Task::new().name("example")
+    let task1 = FR::Task::new().name("blink")
         .priority(FR::TaskPriority(2))
         .start(task_blink).unwrap();
 
-    let task2 = FR::Task::new().name("blink")
-        .priority(FR::TaskPriority(3))
+    let task2 = FR::Task::new().name("recv")
+        .priority(FR::TaskPriority(2))
         .start(task_recv_example).unwrap();
 
     // Create a Queue between the tasks
@@ -204,56 +204,21 @@ extern "C" fn rust_main()  {
     print!("Starting scheduler...");
     FreeRtosUtils::start_scheduler();
     panic!("start_scheduler() failed");
-
-
-
-
-
 }
 
 
-#[unsafe(no_mangle)]
-#[allow(non_snake_case)]
+//#[allow(non_snake_case)]
+#[no_mangle]
 extern "C" fn vApplicationTickHook() {
-    // Toggle LED on each tick
-    unsafe {
-        match LED_PIN.as_mut() {
-            Some(p) => {p.toggle();}
-            None => {} 
-        }
-    }
-
 
     let tick_count = FR::FreeRtosUtils::get_tick_count();
     print!("|Tick {tick_count}|\r\n");
-
-    let state = FreeRtosUtils::scheduler_state();
-    let tasks = FreeRtosUtils::get_number_of_tasks();
-
-    print!("Scheduler state: {state:?}, number of tasks: {tasks}\r\n");
-
-
 }
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
 extern "C" fn vApplicationIdleHook() {
 //    print!(".");
-}
-
-
-#[panic_handler]
-fn panic(info: &core::panic::PanicInfo) -> ! {
-
-    /* 
-	match info.location() {
-			Some(loc) => { print!("Panic '{}' at file {} line {}", info.message(), loc.file(), loc.line()); },
-			_ => { print!("Panic '{}' (location unknown)", info.message()); }
-	}
-    */
-
-    unsafe{ asm!("ebreak"); }
-    loop {};
 }
 
 
@@ -278,17 +243,17 @@ fn task_recv_example(task : FR::Task) {
 
     let queue = unsafe { QUEUE_EXAMPLE.as_ref().unwrap() };
 
+    let name = task.get_name().unwrap();
+
     loop {
         match queue.receive(FR::Duration::infinite()) {
             Ok(_) => {
+                print!("[Task {name}]: Queue receive!");
             }
-            Err(e) => {  }
-               // print!("Queue receive failed!") }
-        }
-        //print!("[{}] active \r\n", task.get_name().unwrap()).unwrap();
-
-        unsafe {LED_PIN.as_mut().unwrap().toggle();}
-
+            Err(e) => { 
+                print!("[Task {name}]: Queue receive failed!");
+            }
+        };
     }
 }
 
@@ -299,7 +264,7 @@ fn task_blink(task : FR::Task) {
 
         unsafe {LED_PIN.as_mut().unwrap().toggle();}
 
-//        queue.send((), FR::Duration::zero()).inspect_err(|e| print!(b"Failed to send to queue\r\n"));
+        queue.send((), FR::Duration::zero()).inspect_err(|e| { print!("Failed to send to queue\r\n");} );
 
         unsafe {
             extern "C" {fn sleep_ms(ms : i32);}
@@ -312,3 +277,18 @@ fn task_blink(task : FR::Task) {
     }
 
 }
+
+
+
+#[panic_handler]
+fn panic(info: &core::panic::PanicInfo) -> ! {
+	match info.location() {
+			Some(loc) => { print!("Panic '{}' at file {} line {}", info.message(), loc.file(), loc.line()); },
+			_ => { print!("Panic '{}' (location unknown)", info.message()); }
+	}
+
+    unsafe{ asm!("ebreak"); }
+    loop {};
+}
+
+
