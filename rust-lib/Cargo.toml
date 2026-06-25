@@ -1,8 +1,10 @@
 [package]
-name = "pico2-freertos"
+name = "rust-lib"
 version = "0.1.0"
 edition = "2021"
-#![no_std]
+
+[lib]
+crate-type = ["staticlib"]
 
 
 [dependencies]
@@ -21,15 +23,9 @@ rp-binary-info = "0.1.1"
 
 
 # USB Serial
-usb-device = "0.3.2"
-usbd-serial = "0.2.2"
+#usb-device = "0.3.2"
+#usbd-serial = "0.2.2"
 heapless = "*"
 
-embedded-alloc = "*"
+#embedded-alloc = "*"
 
-[build-dependencies]
-cmake = "0.1.54"
-
-
-[profile.dev.build-override]
-debug = true
