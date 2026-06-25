@@ -36,15 +36,17 @@
 * FreeRTOS API DOCUMENTATION AVAILABLE ON THE FreeRTOS.org WEB SITE.  See
 * https://www.FreeRTOS.org/a00110.html
 *----------------------------------------------------------*/
+#define configNUMBER_OF_CORES                      1
 
 #define configUSE_PREEMPTION                       1
+#define configUSE_TIME_SLICING                     1
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION    0
 #define configUSE_IDLE_HOOK                        1
 #define configUSE_TICK_HOOK                        1
 #define configUSE_DAEMON_TASK_STARTUP_HOOK         0
 #define configTICK_RATE_HZ                         ( 2 )              
 #define configKERNEL_PROVIDED_STATIC_MEMORY        1
-#define configMINIMAL_STACK_SIZE                   ( ( unsigned short ) 4096) /* The stack size being passed is equal to the minimum stack size needed by pthread_create(). */
+#define configMINIMAL_STACK_SIZE                   ( ( unsigned short ) 8192) /* The stack size being passed is equal to the minimum stack size needed by pthread_create(). */
 #define configTOTAL_HEAP_SIZE                      ( ( size_t ) ( 64 * 1024 ) )
 #define configMAX_TASK_NAME_LEN                    ( 12 )
 #define configUSE_TRACE_FACILITY                   1
@@ -68,7 +70,7 @@
  * priority is configMAX_PRIORITIES - 1.  The priority of the timer task is
  * deliberately set higher to ensure it is correctly capped back to
  * configMAX_PRIORITIES - 1. */
-#define configUSE_TIMERS                           0  // Note: Required because of bug in port.c
+#define configUSE_TIMERS                           0  
 #define configTIMER_TASK_PRIORITY                  ( configMAX_PRIORITIES - 1 )
 #define configTIMER_QUEUE_LENGTH                   20
 #define configTIMER_TASK_STACK_DEPTH               ( configMINIMAL_STACK_SIZE * 2 )

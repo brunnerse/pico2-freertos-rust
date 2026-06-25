@@ -9,8 +9,6 @@ crate-type = ["staticlib"]
 
 [dependencies]
 freertos-rust = "0.2.0" 
-# Panic Handler
-panic-halt = "0.2.0"
 
 embedded-hal = "1.0.0"
 rp235x-hal = { version = "0.3.0", features = [
@@ -19,13 +17,7 @@ rp235x-hal = { version = "0.3.0", features = [
     "rt",
     "defmt",
 ] }
-rp-binary-info = "0.1.1"
 
-
-# USB Serial
-#usb-device = "0.3.2"
-#usbd-serial = "0.2.2"
 heapless = "*"
 
-#embedded-alloc = "*"
 

@@ -9,15 +9,9 @@
 
 int main(void)
 {
-
     stdio_init_all();
-    sleep_ms(1000);
-
-
-    printf("Calling rust-main\n");
 
     rust_main();
  
-
     return 1;
 }
