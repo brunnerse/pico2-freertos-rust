@@ -16,7 +16,7 @@ rp235x-hal = { version = "0.3.0", features = [
     "critical-section-impl",
     "rt",
     "defmt",
-] }
+] } 
 
 heapless = "*"
 

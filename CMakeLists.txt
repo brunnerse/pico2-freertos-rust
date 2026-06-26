@@ -3,19 +3,12 @@ cmake_minimum_required(VERSION 3.12)
 
 set(PICO_PLATFORM "rp2350-riscv")
 set(PICO_BOARD "pico2")
-set(PICO_TOOLCHAIN_PATH "/home/severin/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3")
 set(PICO_GCC_TRIPLE "riscv32-unknown-elf")
-
-#set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
-#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
-#set(CMAKE_ASM_FLAGS "${CMAKE_ASM_FLAGS} -march=rv32ima_zicsr_zifencei_zba_zbb_zbs_zbkb_zca_zcb -mabi=ilp32 -mno-relax")
-
-add_compile_definitions(PUBLIC PICO_USE_SW_SPIN_LOCKS=0)  # TODO can I remove this??
+# Set toolchain path if necessary
+set(PICO_TOOLCHAIN_PATH "~/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3")
 
 
-# TODO cleanup
-#include build functions from Pico SDK
-#include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+
 include(pico_sdk_import.cmake)
 
 
@@ -32,7 +25,6 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 
 
-#include(${FREERTOS_KERNEL_PATH}/portable/${COMPILER_ARCH_DIR}/FreeRTOS_Kernel_import.cmake)
 include(FreeRTOS_Kernel_import.cmake)
 
 pico_sdk_init()
@@ -46,27 +38,57 @@ target_link_libraries(FreeRTOS_RP2350 PUBLIC
 )
 
 # include shim which the freertos-rust crate uses to call the FreeRTOS API 
-# TODO better path??
+# TODO better path
 target_sources(FreeRTOS_RP2350 PUBLIC 
-        /home/severin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/freertos-rust-0.2.0/src/freertos/shim.c
+    ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/freertos-rust-0.2.0/src/freertos/shim.c
 )
 
 
 
-add_executable(pico2-freertos-c 
+add_executable(pico2-freertos 
 	src/main.c
 )
 
-target_link_libraries(pico2-freertos-c PUBLIC
+target_link_libraries(pico2-freertos PUBLIC
 	FreeRTOS_RP2350
 	pico_stdlib
-	rust_lib  # TODO problem: If rust_lib is updated, that doesn't force a rebuild of pico2-freertos-c
+	rust_lib_interface
 )
 
-target_link_directories(pico2-freertos-c PUBLIC
-	"${CMAKE_SOURCE_DIR}/rust-lib/target/riscv32imac-unknown-none-elf/debug"
+pico_enable_stdio_usb(pico2-freertos 1)
+
+# Custom target to run picotool for flashing
+add_custom_target(run
+	COMMAND picotool load pico2-freertos.elf -t elf --verify --execute --force
+	DEPENDS pico2-freertos
+	VERBATIM
 )
 
-pico_enable_stdio_usb(pico2-freertos-c 1)
+
+# This library serves the purpose of calling "cargo build" whenever a rust source file changes 
+# Note: The library uses rust_lib.h to trigger re-linking the executable after running cargo
+add_library(rust_lib_interface INTERFACE)
+target_sources(rust_lib_interface INTERFACE ${CMAKE_SOURCE_DIR}/rust_lib/c-src/rust_lib.h)
+target_include_directories(rust_lib_interface INTERFACE ${CMAKE_SOURCE_DIR}/rust_lib/c-src/)
+target_link_libraries(rust_lib_interface INTERFACE rust_lib)
+target_link_directories(rust_lib_interface INTERFACE
+	"${CMAKE_SOURCE_DIR}/rust_lib/target/riscv32imac-unknown-none-elf/debug"
+)
+
+
+# Generate list of files that should trigger "cargo build" whenever they change
+file(GLOB_RECURSE Cargo_Dependencies rust_lib/src/* rust_lib/*.toml rust_lib/build.rs)
+message(error "deps are ${Cargo_Dependencies}")
+
+add_custom_command(
+	OUTPUT ${CMAKE_SOURCE_DIR}/rust_lib/c-src/rust_lib.h 
+	COMMAND cargo build
+	# After rebuilding with cargo, touch rust_lib.h to trigger the linkage of the executable
+	COMMAND touch ${CMAKE_SOURCE_DIR}/rust_lib/c-src/rust_lib.h 
+	WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/rust_lib/"
+	DEPENDS "${Cargo_Dependencies}"
+	COMMENT "Building Rust library..."
+)
+
 
 

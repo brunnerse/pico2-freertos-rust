@@ -1,3 +1,0 @@
-
-void rust_main();
-

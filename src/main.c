@@ -4,14 +4,11 @@
 
 #include "rust_lib.h"
 
-
-
-
 int main(void)
 {
     stdio_init_all();
 
-    rust_main();
+    rust_lib_main();
  
     return 1;
 }

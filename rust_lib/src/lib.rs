@@ -1,11 +1,10 @@
 #![crate_type = "staticlib"]
-
 #![no_std]
 
 
 // TODO For simplicity; remove later 
 #![allow(static_mut_refs)]
-#![allow(unused)]
+//#![allow(unused)]
 
 
 use core::arch::asm;
@@ -24,15 +23,15 @@ use freertos_rust::FreeRtosUtils;
 static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
 
 
-use rp235x_hal::fugit::{ExtU32, MicrosDurationU32};
-use rp235x_hal::timer::{Alarm, CopyableTimer0};
+use rp235x_hal::fugit::{MicrosDurationU32};
+use rp235x_hal::timer::{Alarm};
 use rp235x_hal as hal; 
 
-use embedded_hal::digital::{OutputPin, StatefulOutputPin};
+use embedded_hal::digital::{OutputPin};
 use embedded_hal::delay::{DelayNs};
 
 
-use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullNone, PullUp, PullDown};
+use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullDown};
 
 
 const XTAL_FREQ_HZ: u32 = 12_000_000u32;
@@ -44,7 +43,7 @@ use core::fmt::Write;
 use heapless::String;
 
 // Use stdio_putchar function from pico_stdlib
-extern "C" { fn stdio_putchar_raw(c: i32); fn stdio_flush();}
+extern "C" { fn stdio_putchar_raw(c: i32);}
 
 macro_rules! print {
     ($($arg:tt)*) => {
@@ -65,8 +64,7 @@ static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None;
 static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
 
 
-// Regular interrupt handler for Alarm0. The `interrupt` macro will perform some transformations to ensure
-// that this interrupt entry ends up in the vector table.
+// This function calls the pico-sdk irq functions to set and enable the interrupt handler
 fn set_irq_handler_and_enable(irq_num : u32, handler : extern "C" fn() -> ()) {
     extern "C" {
         fn irq_set_exclusive_handler(num : u32, handler : extern "C" fn() -> ());
@@ -74,8 +72,8 @@ fn set_irq_handler_and_enable(irq_num : u32, handler : extern "C" fn() -> ()) {
     }
 
     unsafe {
-    irq_set_exclusive_handler(irq_num, handler);
-    irq_set_enabled(irq_num);
+        irq_set_exclusive_handler(irq_num, handler);
+        irq_set_enabled(irq_num);
     }
 }
 
@@ -83,7 +81,7 @@ fn set_irq_handler_and_enable(irq_num : u32, handler : extern "C" fn() -> ()) {
 #[no_mangle]
 extern "C" fn alarm0_irq_handler() {
     print!("<Inside alarm0 ISR!>\r\n");
-    if let Some(mut alarm) = unsafe {ALARM.as_mut()} {
+    if let Some(alarm) = unsafe {ALARM.as_mut()} {
         alarm.clear_interrupt();
         let _ = alarm.schedule(MicrosDurationU32::millis(2000));
     }
@@ -91,15 +89,15 @@ extern "C" fn alarm0_irq_handler() {
 
 
 #[no_mangle]
-extern "C" fn rust_main()  {
+extern "C" fn rust_lib_main()  {
 
     let mut pac = hal::pac::Peripherals::take().unwrap();
 
-
+ 
    // Set up the watchdog driver - needed by the clock setup code
     let mut watchdog = hal::Watchdog::new(pac.WATCHDOG);
 
-    /*
+    /* 
         Note: The pico-sdk already configured the clocks, 
         but it is probably easiest to simply do it again here
      */
@@ -114,8 +112,8 @@ extern "C" fn rust_main()  {
         &mut watchdog,
     )
     .unwrap();
-
-
+ 
+  
     let mut timer = hal::Timer::new_timer0(pac.TIMER0, &mut pac.RESETS, &clocks);
 
     // Delay to allow for the usb stdio connection to set up
@@ -136,7 +134,7 @@ extern "C" fn rust_main()  {
 
 
 
-    let mut temp_led_pin = pins.gpio25.into_push_pull_output();
+    let temp_led_pin = pins.gpio25.into_push_pull_output();
     unsafe {
         LED_PIN = Some(temp_led_pin.into_dyn_pin());
     }
@@ -148,7 +146,7 @@ extern "C" fn rust_main()  {
 
     let mut alarm0 = timer.alarm_0().expect("Failed to take timer alarm_0");
     alarm0.enable_interrupt();
-    alarm0.schedule(MicrosDurationU32::secs(2));
+    alarm0.schedule(MicrosDurationU32::secs(2)).expect("Failed to schedule alarm0");
     unsafe {
         ALARM = Some(alarm0);
     }
@@ -158,12 +156,12 @@ extern "C" fn rust_main()  {
 
     // Start two FreeRTOS tasks
     print!("Creating tasks...\r\n");
-    let task1 = FR::Task::new().name("blink")
+    let _task1 = FR::Task::new().name("blink")
         .priority(FR::TaskPriority(2))
         .start(task_blink).unwrap();
 
-    let task2 = FR::Task::new().name("recv")
-        .priority(FR::TaskPriority(3))
+    let _task2 = FR::Task::new().name("recv")
+        .priority(FR::TaskPriority(2))
         .start(task_recv_example).unwrap();
 
     // Create a Queue between the tasks
@@ -175,11 +173,11 @@ extern "C" fn rust_main()  {
 
 
     let state = FreeRtosUtils::scheduler_state();
-    let tasks = FreeRtosUtils::get_number_of_tasks();
-    print!("Scheduler state before start: {state:?}, number of tasks: {tasks}\r\n\n");
+    let num_tasks = FreeRtosUtils::get_number_of_tasks();
+    print!("Scheduler state: {state:?}, {num_tasks} tasks\r\n\
+Starting...\r\n\n");
 
     FreeRtosUtils::start_scheduler();
-    panic!("start_scheduler() failed");
 }
 
 
@@ -195,10 +193,11 @@ extern "C" fn vApplicationIdleHook() {
 //    print!(".");
 }
 
-
+/* 
 fn task_watchdog(task : FR::Task)
 {
     // Set up watchdog to reset after 1s
+    // TODO first check if system was reset due to watchdog and do a print accordingly
     /* 
     watchdog.start(1000_u32.millis()); // TODO max duration??
 
@@ -208,15 +207,16 @@ fn task_watchdog(task : FR::Task)
     }
     */
 }
+*/
 
 fn task_recv_example(task : FR::Task) {
 
     // Test allocator
-    print!("Testing allocator...\r\n");
+    print!("Testing FreeRTOS allocator...\r\n");
     let mut b = Box::new(5);
+    *b += 1;
     print!("Successfully allocated var b = {b}\r\n");
     let b_ptr = Box::into_raw(b);
-//    let b_addr = b_ptr as isize;
     print!("Freeing b at addr {:p}...\r\n", b_ptr);
     drop( unsafe{ Box::from_raw(b_ptr) });
 
@@ -231,7 +231,7 @@ fn task_recv_example(task : FR::Task) {
             Ok(_) => {
                 print!("[Task {name}]: Queue receive!\r\n");
             }
-            Err(e) => { 
+            Err(_) => { 
                 print!("[Task {name}]: Queue receive failed!\r\n");
             }
         };
@@ -240,25 +240,27 @@ fn task_recv_example(task : FR::Task) {
 
 fn task_blink(task : FR::Task) {
 
-    let period = FR::Duration::ms(1000);
+    let period = FR::Duration::ms(3000);
     let mut delay = FR::TaskDelay::new();
 
     let queue = unsafe { QUEUE_EXAMPLE.as_ref().unwrap() };
 
+    let name = task.get_name().unwrap();
+
     loop {
+        delay.delay_until(period);
 
-        //delay.delay_until(period); Note: doesnt work (yet)
+        unsafe {LED_PIN.as_mut().unwrap().set_high();}
 
-        unsafe {LED_PIN.as_mut().unwrap().toggle();}
-
-        queue.send((), FR::Duration::ticks(1) ).inspect_err(|e| { print!("Failed to send to queue\r\n");} );
-
-         
-        unsafe {
-            extern "C" {fn sleep_ms(ms : i32);}
-
-            sleep_ms(1000); 
+        print!("[Task {name}]: Sending over queue...\r\n");
+        if let Err(_) =  queue.send((), FR::Duration::ticks(1) ) {
+            print!("Failed to send to queue\r\n");
         }
+        print!("[Task {name}]: Sent!...\r\n");
+
+
+        FR::CurrentTask::delay(FR::Duration::ticks(1));
+        unsafe {LED_PIN.as_mut().unwrap().set_low();}
     }
 
 }
