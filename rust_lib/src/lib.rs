@@ -41,12 +41,17 @@ const XTAL_FREQ_HZ: u32 = 12_000_000u32;
 // For Serial writing
 use core::fmt::Write;
 use heapless::String;
-
+ 
 // Use stdio_putchar function from pico_stdlib
-extern "C" { fn stdio_putchar_raw(c: i32);}
+extern "C" { 
+/// cbindgen:no-export
+fn stdio_putchar_raw(c: i32);
+}
 
 macro_rules! print {
     ($($arg:tt)*) => {
+
+
         let mut text : String<256> = String::new();
         write!(&mut text, $($arg)*).expect("write! (inside print! macro) failed");
         for &c in text.as_bytes() {

@@ -77,16 +77,19 @@ target_link_directories(rust_lib_interface INTERFACE
 
 
 # Generate list of files that should trigger "cargo build" whenever they change
-file(GLOB_RECURSE Cargo_Dependencies rust_lib/src/* rust_lib/*.toml rust_lib/build.rs)
-message(error "deps are ${Cargo_Dependencies}")
+file(GLOB_RECURSE cargo_dependencies rust_lib/src/* rust_lib/*.toml rust_lib/build.rs)
 
+# Run cargo build whenever one of the cargo dependencies changes
 add_custom_command(
 	OUTPUT ${CMAKE_SOURCE_DIR}/rust_lib/c-src/rust_lib.h 
+	# cargo build runs cbindgen to generate rust_lib.h 
 	COMMAND cargo build
-	# After rebuilding with cargo, touch rust_lib.h to trigger the linkage of the executable
+	# Cargo only modifies rust_lib.h if required
+	# -> Still need to touch rust_lib.h so the modification date is correct
+	#		(otherwise cargo build is run twice sometimes)  
 	COMMAND touch ${CMAKE_SOURCE_DIR}/rust_lib/c-src/rust_lib.h 
 	WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/rust_lib/"
-	DEPENDS "${Cargo_Dependencies}"
+	DEPENDS "${cargo_dependencies}"
 	COMMENT "Building Rust library..."
 )
 

@@ -6,6 +6,9 @@ edition = "2021"
 [lib]
 crate-type = ["staticlib"]
 
+[build-dependencies]
+cbindgen = "*"
+
 
 [dependencies]
 freertos-rust = "0.2.0" 
