@@ -1,3 +1,0 @@
-[build]
-# Specify build target architecture
-target = "riscv32imac-unknown-none-elf"
