@@ -30,8 +30,6 @@ foreach(example IN LISTS EXAMPLES)
         ${RUST_LIB_EXAMPLE_PATH}
     )
 
-    message(WARN "lib path is ${RUST_LIB_EXAMPLE_PATH}")
-    
     # Simply re-use the header from the main build
     target_include_directories(${example} PUBLIC
         ${RUST_LIB_HEADER_PATH}
