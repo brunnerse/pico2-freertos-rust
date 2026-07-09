@@ -32,14 +32,8 @@ const XTAL_FREQ_HZ: u32 = 12_000_000u32;
 // Use print! and println! macros from pico_sdk_utils, as well as the panic handler
 #[macro_use]
 pub mod pico_sdk_utils;
-//use crate::pico_sdk_utils;
-
-pub fn lib_any() {
-
-}
 
 
- 
 
 
 static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 

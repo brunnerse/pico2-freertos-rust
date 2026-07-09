@@ -130,6 +130,24 @@ extern "C" fn rust_lib_main()  {
 }
 
 
+#[no_mangle]
+extern "C" fn vApplicationTickHook() {
+
+    let tick_count = FR::FreeRtosUtils::get_tick_count();
+    print!("|Tick {tick_count}|\r\n");
+
+    // TODO spawn and kill new tasks somewhere, print here
+    let state = FreeRtosUtils::scheduler_state();
+    let num_tasks = FreeRtosUtils::get_number_of_tasks();
+    print!("Scheduler state: {state:?}, {num_tasks} tasks\r\n\
+Starting...\r\n\n");
+
+
+}
+
+
+
+
 fn task_alloc(task : FR::Task) {
 
     // Test allocator

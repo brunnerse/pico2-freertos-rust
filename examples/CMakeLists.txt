@@ -43,11 +43,16 @@ foreach(example IN LISTS EXAMPLES)
     add_custom_target(run-example-${example}
         COMMAND picotool load ${CMAKE_CURRENT_BINARY_DIR}/${example}.elf -t elf --verify --execute --force
         DEPENDS ${example} 
-        VERBATIM
+    )
+
+    # Custom target to build 
+    add_custom_target(example-${example}
+        DEPENDS ${example} 
     )
     
 
-    # TODO should we rebuild if the examples change, and if so, how?
+    # TODO rebuild example if file.rs changes 
+
     add_custom_command(
         TARGET ${example} 
         PRE_LINK
