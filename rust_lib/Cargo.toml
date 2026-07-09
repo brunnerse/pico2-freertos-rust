@@ -6,6 +6,24 @@ edition = "2021"
 [lib]
 crate-type = ["staticlib"]
 
+
+# Need to define the crate-type to staticlib for each example
+[[example]]
+name = "alarm_irq"
+crate-type = ["staticlib"]
+[[example]]
+name = "alloc"
+crate-type = ["staticlib"]
+[[example]]
+name = "freertos_queue"
+crate-type = ["staticlib"]
+[[example]]
+name = "watchdog"
+crate-type = ["staticlib"]
+
+
+
+
 [build-dependencies]
 cbindgen = "*"
 

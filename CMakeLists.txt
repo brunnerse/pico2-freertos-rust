@@ -67,6 +67,7 @@ add_custom_target(run
 
 include(rust_lib.cmake)
 
+add_subdirectory(examples)
 
 
 
