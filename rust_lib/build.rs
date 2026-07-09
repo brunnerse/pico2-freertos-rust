@@ -13,7 +13,7 @@ fn main() {
 
     let crate_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let target_dir = env::var("CARGO_BUILD_TARGET_DIR").map_or_else(
-       |_| crate_dir.join(Path::new("target")), 
+       |_| PathBuf::from(env::var("OUT_DIR").unwrap()),
        |s| PathBuf::from(s)); 
 
     let header_file = env::var("RUST_LIB_HEADER").map_or_else(
@@ -31,5 +31,5 @@ fn main() {
 
     if header_updated {
         println!("cargo::warning=Generated {} via cbindgen", header_file.display());
-    } 
+    }
 }

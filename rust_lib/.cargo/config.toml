@@ -1,0 +1,5 @@
+
+# Default architecture and target directory
+[build]
+target = "riscv32imac-unknown-none-elf"
+target-dir = "../build/rust_target"
