@@ -1,9 +1,10 @@
 [package]
-name = "rust-lib"
+name = "rust-src"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
+name = "rust_lib"
 crate-type = ["staticlib"]
 
 
@@ -15,10 +16,10 @@ crate-type = ["staticlib"]
 name = "alloc"
 crate-type = ["staticlib"]
 [[example]]
-name = "freertos_queue"
+name = "queue_and_notification"
 crate-type = ["staticlib"]
 [[example]]
-name = "watchdog"
+name = "watchdog_and_led_mutex"
 crate-type = ["staticlib"]
 
 

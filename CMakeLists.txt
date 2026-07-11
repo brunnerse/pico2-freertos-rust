@@ -1,10 +1,5 @@
 cmake_minimum_required(VERSION 3.12)
 
-# Specify toolchain paths
-# TODO how to make these non-specific to my setup? 
-set(FREERTOS_KERNEL_PATH "~/Git/OpSrc/FreeRTOS/FreeRTOS/Source")
-# Set toolchain path if necessary
-set(PICO_TOOLCHAIN_PATH "~/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3") 
 
 set(PROJECT_NAME "rp2350_freertos")  
 set(EXECUTABLE_NAME "main")
@@ -15,6 +10,13 @@ set(PICO_BOARD "pico2")
 set(PICO_PLATFORM "rp2350-riscv")
 
 include(pico_sdk_import.cmake)
+
+
+# Specify toolchain paths
+# TODO how to make these non-specific to my setup? 
+set(FREERTOS_KERNEL_PATH "~/Git/OpSrc/FreeRTOS/FreeRTOS/Source")
+# Set toolchain path if necessary
+set(PICO_TOOLCHAIN_PATH "~/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3") 
 
 
 project(${PROJECT_NAME} C CXX ASM)
@@ -46,13 +48,13 @@ target_sources(FreeRTOS_RP2350 PUBLIC
 
 
 add_executable(${EXECUTABLE_NAME}
-	src/main.c
+	c-src/main.c
 )
 
 target_link_libraries(${EXECUTABLE_NAME} PUBLIC
 	FreeRTOS_RP2350
 	pico_stdlib 
-	rust_lib_interface
+	rust_lib
 )
 
 pico_enable_stdio_usb(${EXECUTABLE_NAME} 1)
