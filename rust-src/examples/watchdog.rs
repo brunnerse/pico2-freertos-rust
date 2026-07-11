@@ -1,10 +1,16 @@
+/*
+* Rust FreeRTOS example:  
+* A watchdog which can trigger a system reset 
+*/
+
+// TODO binary info 
+
 #![crate_type = "staticlib"]
 #![no_std]
 
 
-// TODO For simplicity; remove later 
+// For simplicity; remove later 
 #![allow(static_mut_refs)]
-#![allow(unused)] //TODO Remove later
 
 // FreeRTOS stuff
 use freertos_rust as FR;
@@ -12,7 +18,6 @@ use freertos_rust::FreeRtosUtils;
 
 // Allocation stuff
 extern crate alloc; 
-use alloc::boxed::Box;
 use alloc::string::String;
 
 #[global_allocator]
@@ -22,14 +27,13 @@ static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
 
 // HAL stuff
 use rp235x_hal::fugit::{MicrosDurationU32, ExtU32};
-use rp235x_hal::timer::{Alarm};
 use rp235x_hal as hal; 
 
-use embedded_hal::digital::{OutputPin, StatefulOutputPin};
+use embedded_hal::digital::{StatefulOutputPin, InputPin};
 use embedded_hal::delay::{DelayNs};
 
 
-use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullDown};
+use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullDown, PullUp, FunctionSioInput};
 
 
 const XTAL_FREQ_HZ: u32 = 12_000_000u32;
@@ -43,16 +47,8 @@ pub mod pico_sdk_utils;
 
 
 
-fn has_watchdog_triggered_reset(watchdog : &hal::pac::WATCHDOG) -> u32 {
-    // TODO so far it is always 1 ??  Cannot find out the reason
-    let reason = watchdog.reason().read().bits();
-
-    return reason; 
-}
-
-
 static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
-static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
+static mut BLOCK_PIN: Option<Pin<DynPinId, FunctionSioInput, PullUp>> = None; 
 static mut WATCHDOG : Option<hal::watchdog::Watchdog> = None;
 
 const STOP_FEEDING_WATCHDOG_AFTER_MS : u32 = 20_000; 
@@ -64,10 +60,17 @@ extern "C" fn rust_lib_main()  {
 
     let mut pac = hal::pac::Peripherals::take().unwrap();
 
-
  
+    // Read reason register of watchdog
+    let watchdog_reason_reg = pac.WATCHDOG.reason().read().bits();
+    let reset_reason = match watchdog_reason_reg {
+        0b01 =>  "TIMER",
+        0b10 =>  "FORCE",
+        0b00 =>  "HARDWARE",
+        _ =>     "UNKNOWN" // should never occur
+    };
+
     // Set up the watchdog driver - needed by the clock setup code
-    let mut has_wd_triggered = has_watchdog_triggered_reset(&pac.WATCHDOG);
     let mut watchdog = hal::Watchdog::new(pac.WATCHDOG);
 
     /* 
@@ -106,30 +109,27 @@ extern "C" fn rust_lib_main()  {
     );
 
 
-    let temp_led_pin = pins.gpio25.into_push_pull_output();
-    unsafe {
-        LED_PIN = Some(temp_led_pin.into_dyn_pin());
-        WATCHDOG = Some(watchdog);
-    }
-
+    // Setup a pin that we can ground to force the watchdog to restart (when the pin toggles low)
+    let led_pin = pins.gpio25.into_push_pull_output();
     let block_pin = pins.gpio2.into_pull_up_input();
 
+    unsafe {
+        LED_PIN = Some(led_pin.into_dyn_pin());
+        BLOCK_PIN = Some(block_pin.into_dyn_pin());
+        WATCHDOG = Some(watchdog);
 
+    }
 
-    // TODO setup a pin that we can ground to force the watchdog to restart (when the pin toggles low)
-    // TODO two pins: One for immediate restart, one to stop the watchdog feeding 
 
     // Start two FreeRTOS tasks
     // Print whether program was restarted by watchdog before
-    println!("Has Watchdog triggered reset: reason is {}", has_wd_triggered );
+    println!("Reason for reason according to Watchdog REASON register: {}", reset_reason);
     println!("Creating tasks...");
-
 
     // Give the watchdog task the lowest priority so it is only called when task2 is not ready 
     let _task1 = FR::Task::new().name("watchdog")
         .priority(FR::TaskPriority(0))      
         .start(task_watchdog).unwrap();
-
 
     let _task2 = FR::Task::new().name("higher")
         .priority(FR::TaskPriority(2))
@@ -148,29 +148,13 @@ extern "C" fn vApplicationTickHook() {
         Ok(task) => task.get_name().unwrap(),
         Err(_) => String::from(" - ")
     };
-    println!("|Tick {tick_count}| (Current Task: {current_task_name}");
-    //TODO print name of previous and current active task
+    println!("|Tick {tick_count}| (most recent active task was [Task {current_task_name}])");
 }
 
  
 
-mod WatchdogTask {
-
-    use freertos_rust as FR;
-
-    const STOP_FEEDING_WATCHDOG_AFTER_MS : u32 = 20_000; 
-
-    static mut watchdog : Option<rp235x_hal::watchdog::Watchdog> = None;
-
-
-    fn task_watchdog(task : FR::Task)
-    {
-
-    }
-    
-}
  
-fn task_watchdog(task : FR::Task)
+fn task_watchdog(_task : FR::Task)
 {
     /* 
     * Watchdog functions: 
@@ -178,36 +162,51 @@ fn task_watchdog(task : FR::Task)
     */
 
     let period = FR::Duration::ms(500);
+    #[allow(unused)]
     let mut delay = FR::TaskDelay::new();
-    let name = task.get_name().unwrap();
 
 
-    // TODO first check if system was reset due to watchdog and do a print accordingly
-
-    // Set up watchdog to reset after 1s
     let watchdog = unsafe {WATCHDOG.as_mut().unwrap()};
-    let watchdog_period : MicrosDurationU32 = 1000_u32.millis();
 
-    watchdog.start(1000_u32.millis()); // TODO max duration of watchdog??
+    // Read scratch register and increment it
+    let wd_scratch_content = watchdog.read_scratch(hal::watchdog::ScratchRegister::Scratch0); 
 
-    println!("[WD] Configured Watchdog with period {}ms", watchdog_period);
+    println!("[WD] Scratch0 contains value {}, writing value {} ", 
+        wd_scratch_content, wd_scratch_content + 1);
+
+    watchdog.write_scratch(hal::watchdog::ScratchRegister::Scratch0, wd_scratch_content + 1); 
+
+
+    // Set up watchdog to reset after several times the period 
+    let watchdog_period : MicrosDurationU32 = (period.to_ms() * 7).millis(); 
+    watchdog.start(watchdog_period);
+
+    println!("[WD] Configured Watchdog with period {}", watchdog_period);
 
     loop {
         watchdog.feed();
-        println!("[WD] Fed watchdog"); // TODO also print time remaining?
+        unsafe {LED_PIN.as_mut().unwrap().toggle();}
+        // TODO wait in between
+        //FR::CurrentTask::delay(FR::Duration::ticks(1));
+        hal::arch::delay(10_000_000);
+        unsafe {LED_PIN.as_mut().unwrap().toggle();}
 
-        delay.delay_until(period);
+        println!("[WD] Fed watchdog"); 
+
+
+        /*
+         * With using delay_until(), if the watchdog task is blocked for several ticks
+         * it will execute several times subsequently when it is unblocked again
+         * With delay(), in the same scenario the watchdog task should only execute once 
+         */
+        //delay.delay_until(period);
+        FR::CurrentTask::delay(period);
 
         let current_ms =  FR::Duration::ticks(FR::FreeRtosUtils::get_tick_count()).to_ms();
 
         if current_ms > STOP_FEEDING_WATCHDOG_AFTER_MS {
             println!("[WD] Task suspending itself to stop feeding the watchdog"); 
             FR::CurrentTask::suspend(); 
-        }
-
-        if false { /* TODO if a certain pin is low */
-            println!("[WD] Forcing immediate reset..."); 
-            // TODO force watchdog reset
         }
     }
 }
@@ -217,17 +216,26 @@ fn task_watchdog(task : FR::Task)
 
 fn task_higher(task : FR::Task) {
 
-    let period = FR::Duration::ms(1000);
-    let mut delay = FR::TaskDelay::new();
+    // Check pin each tick, and if grounded then block other tasks -> Watchdog will eventually miss 
 
-    // TODO check button, and if pressed then do not block task -> Watchdog will eventually miss 
+    let name = task.get_name().unwrap();
+
+    let block_pin = unsafe {BLOCK_PIN.as_mut().unwrap()};
 
     loop {
-        delay.delay_until(period);
 
-        // TODO blink LED_PIN when we 
-        // TODO to blink LED_PIN from several sources: put in separate module, protect via Mutex
+        // Check block_pin once per tick
+        FR::CurrentTask::delay(FR::Duration::ticks(1));
 
-        unsafe {LED_PIN.as_mut().unwrap().toggle();}
+        if block_pin.is_low().expect("Unable to read block pin") {
+            println!("[Task {name}] Blocking the lower-priority watchdog task...");
+
+            // Actively wait until block pin is high again to prevent lower-priority tasks from executing
+            while block_pin.is_low().unwrap() {
+            }
+
+            println!("[Task {name}] Stopping the blocking...");
+
+        }
     }
 }

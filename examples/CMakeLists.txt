@@ -3,7 +3,7 @@
 
 set(RUST_LIB_EXAMPLE_PATH "${RUST_LIB_PATH}/examples")
 
-list(APPEND EXAMPLES alarm_irq alloc queue_and_notification watchdog_and_led_mutex)
+list(APPEND EXAMPLES alarm_irq queue watchdog)
 
 
 

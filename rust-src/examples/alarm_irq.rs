@@ -1,6 +1,6 @@
 /*
 * Rust FreeRTOS example:  
-* Start an Alarm ...
+* Start an Alarm that periodically triggers an interrupt 
 */
 
 
@@ -37,6 +37,22 @@ use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullDown};
 const XTAL_FREQ_HZ: u32 = 12_000_000u32;
 
 
+/*
+* From pico-sdk: src/rp2350/hardware_regs/include/hardware/regs/intctrl.h
+* Or: The RP2350 Datasheet, Chapter 3.2 Interrupts
+*/
+#[allow(unused)]
+const TIMER0_IRQ_0 : u32 = 0;
+#[allow(unused)]
+const TIMER0_IRQ_1 : u32 = 1;
+#[allow(unused)]
+const TIMER0_IRQ_2 : u32 = 2;
+#[allow(unused)]
+const TIMER0_IRQ_3 : u32 = 3;
+#[allow(unused)]
+const TIMER1_IRQ_0 : u32  = 4;
+#[allow(unused)]
+const TIMER1_IRQ_1 : u32  = 5;
 
 // Use print! and println! macros from pico_sdk_utils, as well as the panic handler
 #[macro_use]
@@ -45,25 +61,9 @@ pub mod pico_sdk_utils;
 
 
 
-// TODO protect via Mutex?
 static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
 
-// TODO protect via Mutex?
 static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
-
-
-// This function calls the pico-sdk irq functions to set and enable the interrupt handler
-fn set_irq_handler_and_enable(irq_num : u32, handler : extern "C" fn() -> ()) {
-    extern "C" {
-        fn irq_set_exclusive_handler(num : u32, handler : extern "C" fn() -> ());
-        fn irq_set_enabled(irq_num : u32);
-    }
-
-    unsafe {
-        irq_set_exclusive_handler(irq_num, handler);
-        irq_set_enabled(irq_num);
-    }
-}
 
 
 #[no_mangle]
@@ -77,8 +77,8 @@ extern "C" fn alarm0_irq_handler() {
 
 
 #[no_mangle]
-extern "C" fn rust_ib_main()  {
-
+extern "C" fn rust_lib_main()  {
+ 
     let mut pac = hal::pac::Peripherals::take().unwrap();
 
    // Set up the watchdog driver - needed by the clock setup code
@@ -125,11 +125,8 @@ extern "C" fn rust_ib_main()  {
     }
 
 
-
     // Create alarm and configure it as a periodic interrupt
-    // TODO get the IRQ number from somewhere
-    // TODO link page of rp2350 reference
-    set_irq_handler_and_enable(0, alarm0_irq_handler);
+    pico_sdk_utils::set_irq_handler_and_enable(TIMER0_IRQ_0, alarm0_irq_handler);
 
     let mut alarm0 = timer.alarm_0().expect("Failed to take timer alarm_0");
     alarm0.enable_interrupt();
@@ -156,6 +153,29 @@ extern "C" fn vApplicationTickHook() {
     let tick_count = FR::FreeRtosUtils::get_tick_count();
     println!("|Tick {tick_count}|");
 }
+
+
+#[no_mangle]
+extern "C" fn vApplicationIdleHook() {
+
+    // Only print once per tick 
+    static mut LAST_TICK : u32 = u32::MAX; 
+    let current_tick = FR::FreeRtosUtils::get_tick_count();
+
+    if unsafe {LAST_TICK} != current_tick {
+        unsafe {
+            LAST_TICK = current_tick; 
+        }
+
+        println!("[Task Idle] active for remaining tick period");
+
+    }
+
+}
+
+
+
+
 
 
 fn task_blink(task : FR::Task) {

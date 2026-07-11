@@ -2,11 +2,8 @@
 #![no_std]
 
 
-// TODO For simplicity; remove later 
-#![allow(static_mut_refs)]
-
 // FreeRTOS stuff
-use freertos_rust as FR;
+use freertos_rust as FR ;
 use freertos_rust::FreeRtosUtils;
 
 // Allocation stuff
@@ -93,7 +90,7 @@ extern "C" fn rust_lib_main()  {
 
 
     // Start two FreeRTOS tasks
-    println!("Creating task...");
+    println!("Creating tasks...");
     let _task1 = FR::Task::new().name("example")
         .priority(FR::TaskPriority(2))
         .start(task_example).unwrap();
@@ -105,9 +102,8 @@ extern "C" fn rust_lib_main()  {
 
 #[no_mangle]
 extern "C" fn vApplicationTickHook() {
-
     let tick_count = FR::FreeRtosUtils::get_tick_count();
-    print!("|Tick {tick_count}|\r\n");
+    println!("|Tick {tick_count}|");
 }
 
 
@@ -121,8 +117,11 @@ fn task_example(task : FR::Task) {
 
     loop {
         delay.delay_until(period);
-        print!("[Task {name}]: Running...\r\n");
+        println!("[Task {name}]: Running...");
 
+
+        // As a very simple example, we just take the static mutable reference
+        #[allow(static_mut_refs)]
         unsafe {LED_PIN.as_mut().unwrap().toggle();}
     }
 }

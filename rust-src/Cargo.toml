@@ -13,13 +13,10 @@ crate-type = ["staticlib"]
 name = "alarm_irq"
 crate-type = ["staticlib"]
 [[example]]
-name = "alloc"
+name = "queue"
 crate-type = ["staticlib"]
 [[example]]
-name = "queue_and_notification"
-crate-type = ["staticlib"]
-[[example]]
-name = "watchdog_and_led_mutex"
+name = "watchdog"
 crate-type = ["staticlib"]
 
 

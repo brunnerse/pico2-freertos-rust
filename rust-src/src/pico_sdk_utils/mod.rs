@@ -5,29 +5,32 @@
 
 macro_rules! print {
     ($($arg:tt)*) => {
-
-        let mut text : heapless::String<256> = heapless::String::new();
-
         {
-            use core::fmt::Write;
-            write!(&mut text, $($arg)*).expect("write! (inside print! macro) failed");
+            let mut text : heapless::String<256> = heapless::String::new();
+
+            {
+                use core::fmt::Write;
+                write!(&mut text, $($arg)*).expect("write! (inside print! macro) failed");
+            }
+
+
+            for &c in text.as_bytes() {
+
+                // Use stdio_putchar function from pico_stdlib
+                extern "C" { fn stdio_putchar_raw(c: i32); }
+
+                unsafe { stdio_putchar_raw(c as i32); }
+            } 
         }
-
-
-        for &c in text.as_bytes() {
-
-            // Use stdio_putchar function from pico_stdlib
-            extern "C" { fn stdio_putchar_raw(c: i32); }
-
-            unsafe { stdio_putchar_raw(c as i32); }
-        } 
     };
 }
 
 macro_rules! println {
     ($($arg:tt)*) => {
-        print!($($arg)*);
-        print!("\r\n");
+        {
+            print!($($arg)*);
+            print!("\r\n");
+        }
     }
 }
 
