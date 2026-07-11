@@ -13,10 +13,10 @@ use freertos_rust::FreeRtosUtils;
 // Allocation stuff
 extern crate alloc; 
 use alloc::boxed::Box;
+use alloc::string::String;
 
 #[global_allocator]
 static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
-
 
 
 
@@ -54,6 +54,8 @@ fn has_watchdog_triggered_reset(watchdog : &hal::pac::WATCHDOG) -> u32 {
 static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
 static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
 static mut WATCHDOG : Option<hal::watchdog::Watchdog> = None;
+
+const STOP_FEEDING_WATCHDOG_AFTER_MS : u32 = 20_000; 
 
 
 #[no_mangle]
@@ -104,12 +106,13 @@ extern "C" fn rust_lib_main()  {
     );
 
 
-
     let temp_led_pin = pins.gpio25.into_push_pull_output();
     unsafe {
         LED_PIN = Some(temp_led_pin.into_dyn_pin());
         WATCHDOG = Some(watchdog);
     }
+
+    let block_pin = pins.gpio2.into_pull_up_input();
 
 
 
@@ -140,16 +143,32 @@ extern "C" fn rust_lib_main()  {
 extern "C" fn vApplicationTickHook() {
 
     let tick_count = FR::FreeRtosUtils::get_tick_count();
-    print!("|Tick {tick_count}|\r\n");
+    let current_task = FR::Task::current();
+    let current_task_name = match current_task {
+        Ok(task) => task.get_name().unwrap(),
+        Err(_) => String::from(" - ")
+    };
+    println!("|Tick {tick_count}| (Current Task: {current_task_name}");
     //TODO print name of previous and current active task
 }
 
  
-#[no_mangle]
-extern "C" fn vApplicationIdleHook() {
-//    print!(".");
-}
 
+mod WatchdogTask {
+
+    use freertos_rust as FR;
+
+    const STOP_FEEDING_WATCHDOG_AFTER_MS : u32 = 20_000; 
+
+    static mut watchdog : Option<rp235x_hal::watchdog::Watchdog> = None;
+
+
+    fn task_watchdog(task : FR::Task)
+    {
+
+    }
+    
+}
  
 fn task_watchdog(task : FR::Task)
 {
@@ -160,27 +179,40 @@ fn task_watchdog(task : FR::Task)
 
     let period = FR::Duration::ms(500);
     let mut delay = FR::TaskDelay::new();
+    let name = task.get_name().unwrap();
 
-    // Set up watchdog to reset after 1s
+
     // TODO first check if system was reset due to watchdog and do a print accordingly
 
+    // Set up watchdog to reset after 1s
     let watchdog = unsafe {WATCHDOG.as_mut().unwrap()};
+    let watchdog_period : MicrosDurationU32 = 1000_u32.millis();
 
     watchdog.start(1000_u32.millis()); // TODO max duration of watchdog??
 
-    let name = task.get_name().unwrap();
+    println!("[WD] Configured Watchdog with period {}ms", watchdog_period);
 
     loop {
         watchdog.feed();
-        println!("[WD] Fed watchdog");
+        println!("[WD] Fed watchdog"); // TODO also print time remaining?
 
         delay.delay_until(period);
 
-        if FR::FreeRtosUtils::get_tick_count() > 50 {
+        let current_ms =  FR::Duration::ticks(FR::FreeRtosUtils::get_tick_count()).to_ms();
+
+        if current_ms > STOP_FEEDING_WATCHDOG_AFTER_MS {
+            println!("[WD] Task suspending itself to stop feeding the watchdog"); 
             FR::CurrentTask::suspend(); 
+        }
+
+        if false { /* TODO if a certain pin is low */
+            println!("[WD] Forcing immediate reset..."); 
+            // TODO force watchdog reset
         }
     }
 }
+
+
 
 
 fn task_higher(task : FR::Task) {
@@ -193,7 +225,8 @@ fn task_higher(task : FR::Task) {
     loop {
         delay.delay_until(period);
 
-        unsafe {LED_PIN.as_mut().unwrap().set_high();}
+        // TODO blink LED_PIN when we 
+        // TODO to blink LED_PIN from several sources: put in separate module, protect via Mutex
 
         unsafe {LED_PIN.as_mut().unwrap().toggle();}
     }

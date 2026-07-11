@@ -23,45 +23,17 @@ static GLOBAL  : FR::FreeRtosAllocator = FR::FreeRtosAllocator;
 use rp235x_hal::fugit::{MicrosDurationU32};
 use rp235x_hal as hal; 
 
-use embedded_hal::digital::{OutputPin};
 use embedded_hal::delay::{DelayNs};
 
 
-use hal::gpio::{DynPinId, FunctionSioOutput, Pin, PullDown};
 
 
 const XTAL_FREQ_HZ: u32 = 12_000_000u32;
 
 
-
-// For Serial writing
-use core::fmt::Write;
-use heapless::String;
- 
-// Use stdio_putchar function from pico_stdlib
-extern "C" { 
-/// cbindgen:no-export
-fn stdio_putchar_raw(c: i32);
-}
-
-macro_rules! print {
-    ($($arg:tt)*) => {
-
-
-        let mut text : String<256> = String::new();
-        write!(&mut text, $($arg)*).expect("write! (inside print! macro) failed");
-        for &c in text.as_bytes() {
-            unsafe { stdio_putchar_raw(c as i32); }
-        } 
-    };
-}
-
-
-
-static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
-
-static mut QUEUE_EXAMPLE : Option<FR::Queue<()>> = None;
-
+// Use print! and println! macros from pico_sdk_utils, as well as the panic handler
+#[macro_use]
+pub mod pico_sdk_utils;
 
 
 
@@ -111,19 +83,14 @@ extern "C" fn rust_lib_main()  {
 
 
 
-    let temp_led_pin = pins.gpio25.into_push_pull_output();
-    unsafe {
-        LED_PIN = Some(temp_led_pin.into_dyn_pin());
-    }
 
 
 
     // Start two FreeRTOS tasks
     print!("Creating tasks...\r\n");
     let _task1 = FR::Task::new().name("alloc")
-        .priority(FR::TaskPriority(2))
-        .start(task_blink).unwrap();
-
+        .priority(FR::TaskPriority(1))
+        .start(task_alloc).unwrap();
 
 
     FreeRtosUtils::start_scheduler();
@@ -146,7 +113,22 @@ Starting...\r\n\n");
 }
 
 
+fn task_short_lived(task : Fr::Task) {
 
+    // TODO print task stack and TCB address 
+
+    // TODO Allocate something, then free it before the task deletes itself
+
+    FR::CurrentTask::delay(2);
+
+    // Delete itself
+
+    let current_task = task.raw_handle();
+
+    unsafe {
+        freertos_rs_delete_task(current_task);
+    }
+}
 
 fn task_alloc(task : FR::Task) {
 
@@ -165,47 +147,14 @@ fn task_alloc(task : FR::Task) {
     let name = task.get_name().unwrap();
 
     loop {
-        print!("[Task {name}]: Waiting on queue...\r\n"); 
-        match queue.receive(FR::Duration::infinite()) {
-            Ok(_) => {
-                print!("[Task {name}]: Queue receive!\r\n");
-            }
-            Err(_) => { 
-                print!("[Task {name}]: Queue receive failed!\r\n");
-            }
-        };
+        // TODO start new task_short_lived instances
+
+        // We start more than they can delete themselves -> Eventually, allocation will fail
+
     }
 }
 
 
 
-fn task_blink(task : FR::Task) {
-
-    let period = FR::Duration::ms(3000);
-    let mut delay = FR::TaskDelay::new();
-
-    let queue = unsafe { QUEUE_EXAMPLE.as_ref().unwrap() };
-
-    let name = task.get_name().unwrap();
-
-    loop {
-        delay.delay_until(period);
-
-        FR::CurrentTask::delay(FR::Duration::ticks(1));
-        unsafe {LED_PIN.as_mut().unwrap().set_low();}
-    }
-
-}
-
-
-#[panic_handler]
-fn panic(info: &core::panic::PanicInfo) -> ! {
-        match info.location() {
-                Some(loc) => { print!("Panic '{}' at file {} line {}", info.message(), loc.file(), loc.line()); },
-                _ => { print!("Panic '{}' (location unknown)", info.message()); }
-        }
-
-    loop{}
-}
 
 
