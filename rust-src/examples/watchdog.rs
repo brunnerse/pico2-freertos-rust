@@ -1,15 +1,20 @@
 /*
 * Rust FreeRTOS example:  
 * A watchdog which can trigger a system reset 
+* The watchdog is periodically fed from a dedicated task
+* By connecting pin GP2 to GND, we can make a higher-priority task
+* starve the watchdog task, leading to a watchdog reset 
+* Otherwise, the watchdog task will eventually suspend itself,
+* so the watchdog feeding stops after some time.
 */
 
-// TODO binary info 
 
 #![crate_type = "staticlib"]
 #![no_std]
 
 
-// For simplicity; remove later 
+
+// For simplicity, remove warnings for static muts in the entire file
 #![allow(static_mut_refs)]
 
 // FreeRTOS stuff
@@ -42,8 +47,6 @@ const XTAL_FREQ_HZ: u32 = 12_000_000u32;
 // Use print! and println! macros from pico_sdk_utils, as well as the panic handler
 #[macro_use]
 pub mod pico_sdk_utils;
-
-
 
 
 
@@ -123,7 +126,7 @@ extern "C" fn rust_lib_main()  {
 
     // Start two FreeRTOS tasks
     // Print whether program was restarted by watchdog before
-    println!("Reason for reason according to Watchdog REASON register: {}", reset_reason);
+    println!("Reason for reset according to Watchdog REASON register: {}", reset_reason);
     println!("Creating tasks...");
 
     // Give the watchdog task the lowest priority so it is only called when task2 is not ready 
@@ -185,10 +188,10 @@ fn task_watchdog(_task : FR::Task)
 
     loop {
         watchdog.feed();
+        
+        // Blink LED 
         unsafe {LED_PIN.as_mut().unwrap().toggle();}
-        // TODO wait in between
-        //FR::CurrentTask::delay(FR::Duration::ticks(1));
-        hal::arch::delay(10_000_000);
+        hal::arch::delay(10_000_000); /* Active wait a little bit until switching off again */
         unsafe {LED_PIN.as_mut().unwrap().toggle();}
 
         println!("[WD] Fed watchdog"); 

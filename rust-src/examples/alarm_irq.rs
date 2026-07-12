@@ -8,7 +8,7 @@
 #![no_std]
 
 
-// TODO For simplicity; remove later 
+// For simplicity, remove warnings for static muts in the entire file
 #![allow(static_mut_refs)]
 
 // FreeRTOS stuff
@@ -59,10 +59,10 @@ const TIMER1_IRQ_1 : u32  = 5;
 pub mod pico_sdk_utils;
 
 
-
-
+/* These do not have to protected as after the initialization in rust_lib_main(),
+* they are only accessed from a single execution instance,
+* which is task_blink() for LED_PIN, and the alarm0_irq_handler for ALARM */  
 static mut LED_PIN: Option<Pin<DynPinId, FunctionSioOutput, PullDown>> = None; 
-
 static mut ALARM : Option<hal::timer::Alarm0<hal::timer::CopyableTimer0>> = None;
 
 
