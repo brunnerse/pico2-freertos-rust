@@ -36,19 +36,53 @@
 * FreeRTOS API DOCUMENTATION AVAILABLE ON THE FreeRTOS.org WEB SITE.  See
 * https://www.FreeRTOS.org/a00110.html
 *----------------------------------------------------------*/
-#define configNUMBER_OF_CORES                      1
 
-#define configUSE_PREEMPTION                       1
-#define configUSE_TIME_SLICING                     1
-#define configUSE_PORT_OPTIMISED_TASK_SELECTION    0
+// ARM-specific stuff
+#ifndef __riscv
+
+#define configENABLE_MPU                        0
+#define configENABLE_FPU                        0   // Can be either 0 or 1
+#define configRUN_FREERTOS_SECURE_ONLY          1   // Must be 1 to work with the current RP2350-ARM port 
+                                                    // It means the exception stack frame is on a secure stack 
+#define configENABLE_TRUSTZONE                  0   // Must be disabled for configRUN_FREERTOS_SECURE_ONLY
+#define configMAX_SYSCALL_INTERRUPT_PRIORITY    16  // Only currently working value for the RP2350-ARM port 
+
+#endif
+
+// TODO call rust panic handler instead
+#define configASSERT(x) { if ( !( x ) ) {portDISABLE_INTERRUPTS(); for (;;){} }}
+
+
+
+#define configTICK_RATE_HZ                         ( 4 )              
+
+
+
+#define configNUMBER_OF_CORES 1
+
+/* Multicore settings */
+#if configNUMBER_OF_CORES > 1
+
+#define configUSE_CORE_AFFINITY                    1   // Must be 1 to work with pico (TODO only for arm or also for riscv?)
+#define configUSE_PASSIVE_IDLE_HOOK                0   // Whether the passive Idle Task (the one on core 1) calls vApplicationPassiveIdleHook() 
+
+#else
+    #define configSUPPORT_PICO_SYNC_INTEROP            0 
+#endif
+
+
+
+
+
 #define configUSE_IDLE_HOOK                        1
 #define configUSE_TICK_HOOK                        1
+#define configUSE_PREEMPTION                       1
+#define configUSE_PORT_OPTIMISED_TASK_SELECTION    0
 #define configUSE_DAEMON_TASK_STARTUP_HOOK         0
-#define configTICK_RATE_HZ                         ( 2 )              
 #define configKERNEL_PROVIDED_STATIC_MEMORY        1
-#define configMINIMAL_STACK_SIZE                   ( ( unsigned short ) 8192) /* The stack size being passed is equal to the minimum stack size needed by pthread_create(). */
-#define configTOTAL_HEAP_SIZE                      ( ( size_t ) ( 64 * 1024 ) )
-#define configMAX_TASK_NAME_LEN                    ( 12 )
+#define configMINIMAL_STACK_SIZE                   ( ( unsigned short ) 4096) /* The stack size being passed is equal to the minimum stack size needed by pthread_create(). */
+#define configTOTAL_HEAP_SIZE                      ( ( size_t ) ( 128 * 1024 ) )
+#define configMAX_TASK_NAME_LEN                    ( 20 )
 #define configUSE_TRACE_FACILITY                   1
 #define configUSE_16_BIT_TICKS                     0
 #define configIDLE_SHOULD_YIELD                    1
@@ -64,13 +98,11 @@
 #define configSUPPORT_STATIC_ALLOCATION            1
 #define configRECORD_STACK_HIGH_ADDRESS            1
 
-#define configSUPPORT_PICO_SYNC_INTEROP         0
-
 /* Software timer related configuration options.  The maximum possible task
  * priority is configMAX_PRIORITIES - 1.  The priority of the timer task is
  * deliberately set higher to ensure it is correctly capped back to
  * configMAX_PRIORITIES - 1. */
-#define configUSE_TIMERS                           0  
+#define configUSE_TIMERS                           1
 #define configTIMER_TASK_PRIORITY                  ( configMAX_PRIORITIES - 1 )
 #define configTIMER_QUEUE_LENGTH                   20
 #define configTIMER_TASK_STACK_DEPTH               ( configMINIMAL_STACK_SIZE * 2 )
@@ -91,13 +123,12 @@
 #define INCLUDE_uxTaskGetStackHighWaterMark       1
 #define INCLUDE_uxTaskGetStackHighWaterMark2      1
 #define INCLUDE_xTaskGetSchedulerState            1
+#define INCLUDE_xTimerGetTimerDaemonTaskHandle    1
 #define INCLUDE_xTaskGetIdleTaskHandle            1
 #define INCLUDE_xTaskGetHandle                    1
 #define INCLUDE_eTaskGetState                     1
 #define INCLUDE_xSemaphoreGetMutexHolder          1
+#define INCLUDE_xTimerPendFunctionCall            1
 #define INCLUDE_xTaskAbortDelay                   1
-
-#define INCLUDE_xTimerGetTimerDaemonTaskHandle    0
-#define INCLUDE_xTimerPendFunctionCall            0
 
 #endif

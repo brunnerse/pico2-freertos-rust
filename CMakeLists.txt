@@ -7,16 +7,26 @@ set(EXECUTABLE_NAME "main")
 
 # Pico SDK settings 
 set(PICO_BOARD "pico2")
+# Define the pico platform. Use rp2350-riscv for RISC-V, and rp2350 (or rp2350-arm-s) for ARM
+#set(PICO_PLATFORM "rp2350")
 set(PICO_PLATFORM "rp2350-riscv")
-
-include(pico_sdk_import.cmake)
-
 
 # Specify toolchain paths
 # TODO how to make these non-specific to my setup? 
 set(FREERTOS_KERNEL_PATH "~/Git/OpSrc/FreeRTOS/FreeRTOS/Source")
-# Set toolchain path if necessary
-set(PICO_TOOLCHAIN_PATH "~/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3") 
+set(FREERTOS_CONFIG_FILE_DIRECTORY "${CMAKE_SOURCE_DIR}/cfg") 
+#set(COMPILER_ARCH_DIR "ThirdParty/Community-Supported-Ports/GCC/RP2350_RISC-V")
+
+
+if(PICO_PLATFORM MATCHES "^.*-riscv$")
+	# Set pico toolchain path if necessary
+	set(PICO_TOOLCHAIN_PATH "~/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3") 
+endif()
+
+
+include(pico_sdk_import.cmake)
+include(rust_lib.cmake)
+include(FreeRTOS_Kernel_import.cmake)
 
 
 project(${PROJECT_NAME} C CXX ASM)
@@ -25,10 +35,6 @@ set(CMAKE_CXX_STANDARD 17)
 
 # FreeRTOS settings & import
 
-set(FREERTOS_CONFIG_FILE_DIRECTORY "${CMAKE_SOURCE_DIR}/cfg") 
-#set(COMPILER_ARCH_DIR "ThirdParty/Community-Supported-Ports/GCC/RP2350_RISC-V")
-
-include(FreeRTOS_Kernel_import.cmake)
 
 pico_sdk_init()
 
@@ -66,8 +72,6 @@ add_custom_target(run
 	VERBATIM
 )
 
-
-include(rust_lib.cmake)
 
 add_subdirectory(examples)
 

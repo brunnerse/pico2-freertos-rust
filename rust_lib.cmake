@@ -12,8 +12,21 @@ set(CARGO_BUILD_TARGET_DIR "${CMAKE_BINARY_DIR}/rust_target")
 if(PICO_PLATFORM MATCHES "^.*-riscv$")
 	set(CARGO_BUILD_TARGET "riscv32imac-unknown-none-elf")
 else()
-	set(CARGO_BUILD_TARGET "thumbv8-unknown-eabi")
+	set(CARGO_BUILD_TARGET "thumbv8m.main-none-eabihf")
+
+	# main-none-eabihf requires that the pico-sdk uses hard float (-mfloat-abi=hard)
+	# Note: Another solution would be to use thumbv8m.main-none-eabi (without float),
+	#  however currently the rp235x-hal cargo package does not compile with that setting.
+	set(PICO_HARD_FLOAT_ABI 1)
+	# Check the SDK version: The pico-sdk must support PICO_HARD_FLOAT_ABI
+	if (PICO_SDK_VERSION_STRING VERSION_LESS "2.3.0")
+    	message(FATAL_ERROR "Raspberry Pi Pico SDK version 2.3.0 (or later) required. Your version is ${PICO_SDK_VERSION_STRING}")
+	endif()
 endif()
+
+
+
+
 set(CARGO_BUILD_TYPE "debug")
 set(CARGO_BUILD_ARG "") # E.g. for --release
 
