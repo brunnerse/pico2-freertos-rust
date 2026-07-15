@@ -52,13 +52,11 @@ pub fn set_irq_handler_and_enable(irq_num : u32, handler : extern "C" fn() -> ()
 // TODO possibly to not always use this panic handler? 
 mod panic_print {
 
-    mod test {
-
     #[panic_handler]
     fn panic(info: &core::panic::PanicInfo) -> ! {
             match info.location() {
-                    Some(loc) => { print!("Panic '{}' at file {} line {}", info.message(), loc.file(), loc.line()); },
-                    _ => { print!("Panic '{}' (location unknown)", info.message()); }
+                    Some(loc) => { println!("\r\n*** PANIC ***\r\n '{}' at {}:{}", info.message(), loc.file(), loc.line()); },
+                    _ => { println!("\r\n*** PANIC ***\r\n '{}' (location unknown)", info.message()); }
             }
 
         #[cfg(target_arch = "riscv32")]
@@ -66,6 +64,20 @@ mod panic_print {
 
         loop{}
     }
-}
+
+    use core::ffi::{c_char, CStr};
+
+    /*
+     * A primitive wrapper function to be able to call panic! from C code
+     * Declaration:
+     * void panic_from_c(const char* file, unsigned line, const char *function);
+     */
+    #[no_mangle]
+    extern "C" fn panic_from_c(file : *const c_char, line : usize, function : *const c_char) {
+        let file_str = unsafe {CStr::from_ptr(file).to_str().unwrap()};
+        let function_str = unsafe {CStr::from_ptr(function).to_str().unwrap()};
+
+        panic!("At {}:{} in {}()", file_str, line, function_str); 
+    }
 }
 

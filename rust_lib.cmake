@@ -26,9 +26,14 @@ endif()
 
 
 
+if(CMAKE_BUILD_TYPE MATCHES "Release")
+	set(CARGO_BUILD_TYPE "release")
+	set(CARGO_BUILD_ARG "--release")
+else()
+	set(CARGO_BUILD_TYPE "debug")
+	set(CARGO_BUILD_ARG "") 
+endif()
 
-set(CARGO_BUILD_TYPE "debug")
-set(CARGO_BUILD_ARG "") # E.g. for --release
 
 
 

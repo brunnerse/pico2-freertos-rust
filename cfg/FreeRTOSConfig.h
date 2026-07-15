@@ -49,8 +49,15 @@
 
 #endif
 
-// TODO call rust panic handler instead
-#define configASSERT(x) { if ( !( x ) ) {portDISABLE_INTERRUPTS(); for (;;){} }}
+//#define configASSERT(x) { if ( !( x ) ) {portDISABLE_INTERRUPTS(); for (;;){} }}
+#ifndef NDEBUG
+#define configASSERT(x) { if ( !( x ) ) { panic("[configASSERT FAILED] %s:%u in %s()\r\n", \
+        __FILE__, __LINE__, __FUNCTION__); } \
+    }
+#else
+// No checks in release mode
+#define configASSERT(x) { if ( !(x) ) { panic("[configASSERT FAILED]"); } } 
+#endif
 
 
 
