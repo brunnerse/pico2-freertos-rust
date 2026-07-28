@@ -1,7 +1,7 @@
 #![no_std]
 #![allow(unused)] 
 
-// Custom print! and println! macros for Serial writing
+/* Custom print! and println! macros for Serial writing */
 
 macro_rules! print {
     ($($arg:tt)*) => {
@@ -10,15 +10,16 @@ macro_rules! print {
 
             {
                 use core::fmt::Write;
-                write!(&mut text, $($arg)*).expect("write! (inside print! macro) failed");
+                if write!(&mut text, $($arg)*).is_err() {
+                    // Ignore if write failed; probably because string is too long
+                    // .expect("write! (inside print! macro) failed");
+                }
             }
 
+            // Use stdio_putchar function from pico_stdlib
+            extern "C" { fn stdio_putchar_raw(c: i32); }
 
             for &c in text.as_bytes() {
-
-                // Use stdio_putchar function from pico_stdlib
-                extern "C" { fn stdio_putchar_raw(c: i32); }
-
                 unsafe { stdio_putchar_raw(c as i32); }
             } 
         }

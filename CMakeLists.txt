@@ -8,20 +8,23 @@ set(EXECUTABLE_NAME "main")
 # Pico SDK settings 
 set(PICO_BOARD "pico2")
 # Define the pico platform. Use rp2350-riscv for RISC-V, and rp2350 (or rp2350-arm-s) for ARM
-#set(PICO_PLATFORM "rp2350")
-set(PICO_PLATFORM "rp2350-riscv")
+set(PICO_PLATFORM "rp2350-riscv" CACHE STRING "rp2350-riscv or rp2350-arm-s")
 
 # Specify toolchain paths
-# TODO how to make these non-specific to my setup? 
-set(FREERTOS_KERNEL_PATH "~/Git/OpSrc/FreeRTOS/FreeRTOS/Source")
+# set FREERTOS_KERNEL_PATH if required 
+#set(FREERTOS_KERNEL_PATH "" CACHE STRING "FreeRTOS Source location")
 set(FREERTOS_CONFIG_FILE_DIRECTORY "${CMAKE_SOURCE_DIR}/cfg") 
-#set(COMPILER_ARCH_DIR "ThirdParty/Community-Supported-Ports/GCC/RP2350_RISC-V")
 
 
 if(PICO_PLATFORM MATCHES "^.*-riscv$")
+	message(WARN "env $ENV{PICO_TOOLCHAIN_PATH}")
 	# Set pico toolchain path if necessary
-	set(PICO_TOOLCHAIN_PATH "~/raspberry-pi-pico/toolchain_RISCV/RISCV_ZCB_RPI_2_2_0_3") 
+	set(PICO_TOOLCHAIN_PATH "$ENV{PICO_RISCV_TOOLCHAIN_PATH}" CACHE STRING "Path to the RISC-V toolchain") 
 endif()
+
+set(FREERTOS_RUST_CRATE_PATH 
+	"~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/freertos-rust-0.2.0/" CACHE STRING 
+	"Path to the freertos_rust crate") 
 
 
 include(pico_sdk_import.cmake)
@@ -48,10 +51,8 @@ target_link_libraries(FreeRTOS_RP2350 PUBLIC
 )
 
 # include shim which the freertos-rust crate uses to call the FreeRTOS API 
-# TODO better path
 target_sources(FreeRTOS_RP2350 PUBLIC 
-    ~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/freertos-rust-0.2.0/src/freertos/shim.c
-)
+	"${FREERTOS_RUST_CRATE_PATH}/src/freertos/shim.c")
 
 
 

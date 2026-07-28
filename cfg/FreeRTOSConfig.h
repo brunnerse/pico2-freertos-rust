@@ -70,7 +70,7 @@
 /* Multicore settings */
 #if configNUMBER_OF_CORES > 1
 
-#define configUSE_CORE_AFFINITY                    1   // Must be 1 to work with pico (TODO only for arm or also for riscv?)
+#define configUSE_CORE_AFFINITY                    1   // Must be 1 to work with pico 
 #define configUSE_PASSIVE_IDLE_HOOK                0   // Whether the passive Idle Task (the one on core 1) calls vApplicationPassiveIdleHook() 
 
 #else
